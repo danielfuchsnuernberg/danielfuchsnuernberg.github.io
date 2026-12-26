@@ -54,7 +54,36 @@
     return { times, total: total / 100, fuel: total * 3, warnings };
   }
 
-  const api = { parseTime, clock, compute };
+  const HEADER = [['task', 'Task number'], ['client', 'Client'], ['aircraft', 'Aircraft'], ['pilot', 'Pilot'], ['loc', 'Location'], ['floc', 'Fuel location'], ['sup', 'Supplier']];
+
+  // Everything worth a word before sending, for Check and Send alike.
+  // block: it cannot be sent. advice: sent on a second tap. leftOut: legs not in the total.
+  function findings(record, address) {
+    const rec = record || {}, result = compute(rec), legs = Array.isArray(rec.legs) ? rec.legs.map(l => l || {}) : [];
+    const block = [], advice = [], leftOut = [];
+    const missing = HEADER.filter(([k]) => !rec[k]).map(h => h[1]);
+    if (rec.client && !String(address || '').trim()) missing.push('Address');
+    if (missing.length) advice.push('Empty: ' + missing.join(', ') + '.');
+    legs.forEach((leg, i) => {
+      const n = 'Leg ' + (i + 1) + ': ';
+      result.warnings.filter(w => w.leg === i + 1).forEach(w => {
+        if (w.text.startsWith('Engine')) block.push(n + 'engine' + w.text.slice(6));
+        else advice.push(n + w.text);
+      });
+      const empty = [['from', 'From'], ['to', 'To'], ['pob', 'POB'], ['cls', 'Class']].filter(([k]) => !String(leg[k] || '').trim()).map(h => h[1]);
+      if (empty.length) advice.push(n + 'empty: ' + empty.join(', ') + '.');
+      if (/^0+$/.test(leg.pob || '')) advice.push(n + 'POB is 0.');
+    });
+    let counted = false; // an NSD leg counts only if a later leg closes it with a time
+    for (let i = legs.length - 1; i >= 0; i--) {
+      if (result.times[i] !== 'NSD') counted = result.times[i] !== '';
+      if (!counted) leftOut.unshift(i + 1);
+    }
+    if (!result.total && !block.length) advice.push('The total is 0.00 h: no flight time is counted.');
+    return { result, block, advice, leftOut };
+  }
+
+  const api = { parseTime, clock, compute, findings };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Calc = api;
 })(this);

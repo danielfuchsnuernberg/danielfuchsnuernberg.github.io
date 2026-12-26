@@ -55,7 +55,22 @@
     </div>
     <p class="note" id="fuelNote" aria-live="polite"></p>
   </div>
-  <button type="button" class="main" data-go="send">Continue</button>
+  <button type="button" class="main" data-go="check">Continue to check</button>
+</section>
+<section id="check" aria-labelledby="h-check" hidden>
+  <div class="hero"><h1 id="h-check">Check</h1></div>
+  <p class="note" id="checkHead"></p>
+  <div class="group"><table>
+    <thead><tr><th scope="col">On</th><th scope="col">Off</th><th scope="col">Time</th><th scope="col">POB</th><th scope="col">Class</th></tr></thead>
+    <tbody id="checkRows"></tbody>
+  </table></div>
+  <div class="group totals">
+    <div class="legTime"><span class="cap">Total hours</span><output id="checkTotal"></output></div>
+    <div class="legTime"><span class="cap">Fuel QTY</span><output id="checkFuel"></output></div>
+  </div>
+  <p class="note" id="leftOut"></p>
+  <ul id="findings" aria-live="polite"></ul>
+  <button type="button" class="main" data-go="send">Continue to send</button>
 </section>
 <section id="send" aria-labelledby="h-send" hidden>
   <div class="hero"><h1 id="h-send">Send</h1></div>
@@ -72,6 +87,7 @@
 <nav aria-label="Screens">
   <button type="button" data-tab="flight" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l18-8-6 16-3-7z"/></svg>Flight</button>
   <button type="button" data-tab="legs"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 000-6H9a3 3 0 010-6h6.5"/></svg>Legs</button>
+  <button type="button" data-tab="check"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6.5h8M12 13.5h8M12 20h8"/></svg>Check</button>
   <button type="button" data-tab="send"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>Send</button>
 </nav>
 <dialog id="add" aria-labelledby="addTitle">

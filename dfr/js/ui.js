@@ -1,4 +1,4 @@
-// Screens. F1 (Flight) and F2 (Legs) are complete; Send is the thin version until F5/F6.
+// Screens. F1 (Flight), F2 (Legs), F3 (fuel) and F4 (Check) are complete; Send is the thin version until F5/F6.
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -7,7 +7,7 @@
   const draft = () => state.draft;
   const PICKS = { client: 'client', aircraft: 'aircraft', pilot: 'pilot', loc: 'place', floc: 'place', sup: 'supplier' };
   const ADD = '__add';
-  let template = null, warned = '', adding = null, confirmed = null;
+  let template = null, warned = '', warnedAt = 0, adding = null, confirmed = null;
 
   // shown over the page on every screen, so it cannot be missed and nothing moves
   function save() { $('saveError').hidden = window.Store.save(state); }
@@ -158,6 +158,7 @@
     $('address').readOnly = !d.client;
     $('address').placeholder = d.client ? 'Street or PO box\nTown\nCountry' : 'Choose a client first';
     paintLegs();
+    if (!$('check').hidden) paintCheck();
     document.querySelectorAll('[data-op]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.op === d.op)));
     notes();
   }
@@ -184,6 +185,44 @@
     $('sum').textContent = r.times.some(t => t && t !== 'NSD') ? r.total.toFixed(2) + ' h · fuel ' + r.fuel : '–';
   }
 
+  // Check: the numbers as the PDF prints them, and everything worth a word
+  const WARN = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2l6.5 12h-13zM8 6.5v3.5M8 12v.5"/></svg>';
+  const OK = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>';
+  let checked = 0;
+  const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+  function finding(text, ok) {
+    const li = document.createElement('li');
+    li.className = ok ? 'ok' : '';
+    li.innerHTML = ok ? OK : WARN; // fixed pictures only; the words go in as text
+    li.appendChild(el('span', text));
+    return li;
+  }
+  async function paintCheck() {
+    const run = ++checked, rec = draft(), address = window.State.addressOf(state, rec.client);
+    const f = window.Calc.findings(rec, address), r = f.result;
+    const time = t => { const m = window.Calc.parseTime(t); return m === null ? '–' : window.Calc.clock(m); };
+    $('checkHead').textContent = (rec.task || 'No task number') + ' · ' + rec.date.split('-').reverse().join('.') + ' · ' + rec.op;
+    $('checkRows').replaceChildren(...rec.legs.flatMap((leg, i) => {
+      const name = document.createElement('tr'), nums = document.createElement('tr');
+      const th = el('th', 'Leg ' + (i + 1) + ' · ' + (leg.from || '?') + ' – ' + (leg.to || '?'));
+      th.colSpan = 5; th.scope = 'rowgroup';
+      name.className = 'legName'; name.appendChild(th);
+      nums.append(...[time(leg.on), time(leg.off), r.times[i] || '–', leg.pob || '–', leg.cls || '–'].map(v => el('td', v)));
+      return [name, nums];
+    }));
+    $('checkTotal').textContent = r.total.toFixed(2);
+    $('checkFuel').textContent = r.fuel;
+    $('leftOut').textContent = f.leftOut.length ? 'Not in the total: ' + (f.leftOut.length > 1 ? 'legs ' : 'leg ') + f.leftOut.join(', ') + '.' : '';
+    const list = f.block.concat(f.advice);
+    $('findings').replaceChildren(...list.map(t => finding(t)));
+    let cut = [];
+    try { cut = await window.Pdf.check(template, rec, r, address); }
+    catch (e) { cut = ['The PDF could not be tried out. (' + e.name + ')']; }
+    if (run !== checked) return; // the record changed meanwhile
+    $('findings').append(...cut.map(t => finding(t)));
+    if (!list.length && !cut.length) $('findings').appendChild(finding('Nothing looks wrong.', true));
+  }
+
   function show(name) {
     document.querySelectorAll('main section').forEach(s => { s.hidden = s.id !== name; });
     document.querySelectorAll('nav button').forEach(b => {
@@ -192,6 +231,7 @@
     window.scrollTo(0, 0);
     $('msg').textContent = ''; warned = ''; // an old message would speak about old entries
     fitTask(); // a hidden field cannot be measured
+    if (name === 'check') paintCheck();
   }
 
   $('task').addEventListener('input', () => { draft().task = $('task').value.trim(); fitTask(); mark(); save(); });
@@ -268,21 +308,17 @@
 
   $('make').addEventListener('click', async () => {
     const say = text => { $('msg').textContent = text; };
-    const rec = draft(), result = window.Calc.compute(rec);
+    const rec = draft(), address = window.State.addressOf(state, rec.client);
+    const found = window.Calc.findings(rec, address), advice = found.advice.slice();
     if (!template) return say('Load your empty form first.');
-    const bad = rec.legs.findIndex(l => window.Calc.parseTime(l.on) === null || window.Calc.parseTime(l.off) === null);
-    if (bad >= 0) return say('Leg ' + (bad + 1) + ': engine ON or OFF is missing or not a real time.');
+    if (found.block.length) return say(found.block.join(' '));
     // other findings are advice: show them, and send on a second tap
-    const advice = result.warnings.filter(w => !w.text.startsWith('Engine')).map(w => 'Leg ' + w.leg + ': ' + w.text);
-    const missing = [['task', 'Task number'], ['client', 'Client'], ['aircraft', 'Aircraft'], ['pilot', 'Pilot'], ['loc', 'Location'], ['floc', 'Fuel location'], ['sup', 'Supplier']].filter(([k]) => !rec[k]).map(([, label]) => label);
-    if (rec.client && !window.State.addressOf(state, rec.client).trim()) missing.push('Address');
-    if (missing.length) advice.push('Empty: ' + missing.join(', ') + '.');
-    rec.legs.forEach((l, i) => { if (!l.from || !l.to) advice.push('Leg ' + (i + 1) + ': From or To is empty.'); });
     try {
-      const bytes = await window.Pdf.make(template, rec, result, window.State.addressOf(state, rec.client));
+      const bytes = await window.Pdf.make(template, rec, found.result, address);
       advice.push(...bytes.warnings); // cut or replaced text is told before anything leaves
       const key = JSON.stringify([rec, advice]);
-      if (advice.length && warned !== key) { warned = key; return say(advice.join(' ') + ' Tap again to send anyway.'); }
+      if (advice.length && warned !== key) { warned = key; warnedAt = Date.now(); return say(advice.join(' ') + ' Tap again to send anyway.'); }
+      if (advice.length && Date.now() - warnedAt < 1000) return; // a double tap has not read the warning
       const how = await window.Share.send(bytes, 'DFR-' + (rec.task.replace(/[^\w-]/g, '') || 'record') + '-' + rec.date + '.pdf');
       say({ shared: 'Handed to the share menu.', saved: 'PDF saved. Attach it to your mail.', cancelled: 'Sharing cancelled.' }[how]);
     } catch (e) { say('The PDF could not be made or shared. Nothing was sent. (' + e.name + ')'); }

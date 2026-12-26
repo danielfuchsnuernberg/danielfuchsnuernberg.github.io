@@ -12,6 +12,16 @@
       if (Math.abs(width - L.page[0]) > 1 || Math.abs(height - L.page[1]) > 1) throw new Error('This is not the expected form.');
       return doc;
     },
+    // what make() would say about cut or replaced text, on an empty page where no form is loaded yet
+    async check(template, record, result, address) {
+      let page = template;
+      if (!page) {
+        const blank = await window.PDFLib.PDFDocument.create();
+        blank.addPage(window.Layout.page);
+        page = await blank.save();
+      }
+      return (await this.make(page, record, result, address)).warnings;
+    },
     async make(template, record, result, address) {
       const { PDFDocument, StandardFonts, rgb } = window.PDFLib;
       const L = window.Layout;
@@ -20,53 +30,53 @@
       if (legs.length > L.rows) throw new Error('The form has ' + L.rows + ' rows.');
       const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
       const known = new Set(font.getCharacterSet()), warnings = [];
-      const clean = value => Array.from(String(value == null ? '' : value).normalize('NFC').replace(/\s+/g, ' ').trim(), c => {
+      const clean = (value, name) => Array.from(String(value == null ? '' : value).normalize('NFC').replace(/\s+/g, ' ').trim(), c => {
         if (known.has(c.codePointAt(0))) return c;
-        warnings.push('A character the PDF cannot print was replaced by "?".');
+        warnings.push(name + ': a character the PDF cannot print was replaced by "?".');
         return '?';
       }).join('');
       // one value in a box of width w; centred when centre is set; shrinks, then is cut
       const put = (value, x, y, w, opt = {}) => {
-        let text = clean(value);
+        let text = clean(value, opt.name);
         if (!text) return;
         const f = opt.font || font;
         let size = opt.size || SIZE;
         while (size > MIN && f.widthOfTextAtSize(text, size) > w) size -= 0.5;
         if (f.widthOfTextAtSize(text, size) > w) {
-          warnings.push('Too long for its box and cut off: ' + text);
+          warnings.push(opt.name + ': too long for its box and cut off: ' + text);
           while (text && f.widthOfTextAtSize(text + '...', size) > w) text = text.slice(0, -1);
           text += '...';
         }
         const left = opt.centre ? x + (w - f.widthOfTextAtSize(text, size)) / 2 : x;
         page.drawText(text, { x: left, y, size, font: f, color: opt.color || rgb(0, 0, 0) });
       };
-      const cell = (value, col, y) => { const [a, b] = L.cols[col]; put(value, a + 5, y, b - a - 10, { centre: col !== 'detail' }); };
+      const cell = (value, col, y, name) => { const [a, b] = L.cols[col]; put(value, a + 5, y, b - a - 10, { centre: col !== 'detail', name }); };
       const time = text => { const m = window.Calc.parseTime(text); return m === null ? '' : window.Calc.clock(m); };
 
-      put(record.task, L.task.x, L.task.y, L.task.w, { size: 26, font: bold, color: rgb(0.8, 0.1, 0.1) });
-      put(record.client, L.client.x, L.client.y, L.client.w);
+      put(record.task, L.task.x, L.task.y, L.task.w, { size: 26, font: bold, color: rgb(0.8, 0.1, 0.1), name: 'Task number' });
+      put(record.client, L.client.x, L.client.y, L.client.w, { name: 'Client' });
       const lines = String(address || '').split('\n').map(s => s.trim()).filter(Boolean);
       if (lines.length > L.address.ys.length) warnings.push('Only ' + L.address.ys.length + ' address lines fit.');
-      L.address.ys.forEach((y, i) => put(lines[i], L.address.x, y, L.address.w));
+      L.address.ys.forEach((y, i) => put(lines[i], L.address.x, y, L.address.w, { name: 'Address line ' + (i + 1) }));
       const date = /^(\d{4})-(\d\d)-(\d\d)$/.exec(record.date || '');
-      put(record.aircraft, L.head.x, L.head.aircraft, L.head.w);
-      put(record.pilot, L.head.x, L.head.pilot, L.head.w);
-      put(date ? date[3] + '.' + date[2] + '.' + date[1] : record.date, L.head.x, L.head.date, L.head.w);
-      put(record.loc, L.head.x, L.head.loc, L.head.w);
+      put(record.aircraft, L.head.x, L.head.aircraft, L.head.w, { name: 'Aircraft' });
+      put(record.pilot, L.head.x, L.head.pilot, L.head.w, { name: 'Pilot' });
+      put(date ? date[3] + '.' + date[2] + '.' + date[1] : record.date, L.head.x, L.head.date, L.head.w, { name: 'Date' });
+      put(record.loc, L.head.x, L.head.loc, L.head.w, { name: 'Location' });
       const ring = L.ring[record.op];
       if (ring) page.drawEllipse({ x: ring.x, y: ring.y, xScale: ring.rx, yScale: ring.ry, borderColor: rgb(0.8, 0.1, 0.1), borderWidth: 2.5 });
 
       legs.forEach((leg, i) => {
-        const y = L.rowBase - L.rowStep * i;
-        cell([leg.from, leg.to].filter(Boolean).join(' - '), 'detail', y);
-        cell(time(leg.on), 'on', y);
-        cell(time(leg.off), 'off', y);
-        cell(result.times[i], 'time', y);
-        cell(leg.pob, 'pob', y);
-        cell(leg.cls, 'cls', y);
-        if (i === 0) { cell(result.fuel, 'qty', y); cell(record.floc, 'floc', y); cell(record.sup, 'sup', y); }
+        const y = L.rowBase - L.rowStep * i, n = 'Leg ' + (i + 1) + ' ';
+        cell([leg.from, leg.to].filter(Boolean).join(' - '), 'detail', y, n + 'From and To');
+        cell(time(leg.on), 'on', y, n + 'engine ON');
+        cell(time(leg.off), 'off', y, n + 'engine OFF');
+        cell(result.times[i], 'time', y, n + 'time');
+        cell(leg.pob, 'pob', y, n + 'POB');
+        cell(leg.cls, 'cls', y, n + 'Class');
+        if (i === 0) { cell(result.fuel, 'qty', y, 'Fuel quantity'); cell(record.floc, 'floc', y, 'Fuel location'); cell(record.sup, 'sup', y, 'Supplier'); }
       });
-      put(result.total.toFixed(2), L.total.x[0], L.total.y, L.total.x[1] - L.total.x[0], { centre: true, font: bold });
+      put(result.total.toFixed(2), L.total.x[0], L.total.y, L.total.x[1] - L.total.x[0], { centre: true, font: bold, name: 'Total' });
       const n = L.pageNumber;
       page.drawRectangle({ x: n.x, y: n.y, width: n.w, height: n.h, color: rgb(1, 1, 1) });
 
