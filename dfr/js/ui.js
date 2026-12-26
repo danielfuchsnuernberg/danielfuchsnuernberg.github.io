@@ -173,7 +173,8 @@
       : lines.some(l => ruler.measureText(l).width > window.Layout.address.w) ? 'A line is too long and will be cut off.' : '';
     const long = [['floc', 'Fuel location', 'floc'], ['sup', 'Supplier', 'sup']].filter(([id, , col]) => {
       const [a, b] = window.Layout.cols[col];
-      return ruler.measureText($(id).value).width > b - a - 10;
+      const w = b - a - 10, width = t => ruler.measureText(t).width;
+      return window.Pdf.fuelLines($(id).value, w, width).some(t => width(t) > w);
     }).map(([, label]) => label);
     $('fuelNote').textContent = long.length ? long.join(' and ') + ': too long for the form, it will be cut off.' : '';
     mark();

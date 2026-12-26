@@ -2,7 +2,8 @@
 (function (root) {
   'use strict';
   const LISTS = ['client', 'aircraft', 'pilot', 'place', 'supplier'];
-  const text = (v, max = 60) => (typeof v === 'string' ? v : '').slice(0, max);
+  // longer than any box holds, so a name is never shortened without the PDF saying so
+  const text = (v, max = 120) => (typeof v === 'string' ? v : '').slice(0, max);
   const isDate = v => /^\d{4}-\d\d-\d\d$/.test(v);
   const usable = name => !!name && !name.startsWith('__');
   const leg = l => ({ from: text(l.from), to: text(l.to), on: text(l.on, 4), off: text(l.off, 4), nsd: l.nsd === true, pob: text(l.pob, 2), cls: typeof l.cls === 'string' ? text(l.cls, 2) : 'C' });

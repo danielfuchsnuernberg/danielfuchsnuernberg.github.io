@@ -2,7 +2,18 @@
 (function () {
   'use strict';
   const SIZE = 18, MIN = 12; // 12 pt on this large page prints as about 6 pt on A4
+  // the narrow fuel boxes take two lines, split at the space that keeps the longer line shortest
+  function fuelLines(text, w, width) {
+    const words = text.split(' ');
+    if (words.length < 2 || width(text) <= w) return [text];
+    const at = k => [words.slice(0, k).join(' '), words.slice(k).join(' ')];
+    const wider = k => Math.max(...at(k).map(width));
+    let best = 1;
+    for (let k = 2; k < words.length; k++) if (wider(k) < wider(best)) best = k;
+    return at(best);
+  }
   window.Pdf = {
+    fuelLines,
     ready: () => !!window.PDFLib,
     // throws unless the file is the one-page form of the expected size
     async open(template) {
@@ -43,7 +54,7 @@
         let size = opt.size || SIZE;
         while (size > MIN && f.widthOfTextAtSize(text, size) > w) size -= 0.5;
         if (f.widthOfTextAtSize(text, size) > w) {
-          warnings.push(opt.name + ': too long for its box and cut off: ' + text);
+          warnings.push(opt.name + ': too long for its box and cut off: ' + (opt.whole || text));
           while (text && f.widthOfTextAtSize(text + '...', size) > w) text = text.slice(0, -1);
           text += '...';
         }
@@ -51,6 +62,13 @@
         page.drawText(text, { x: left, y, size, font: f, color: opt.color || rgb(0, 0, 0) });
       };
       const cell = (value, col, y, name) => { const [a, b] = L.cols[col]; put(value, a + 5, y, b - a - 10, { centre: col !== 'detail', name }); };
+      // a fuel name that would be cut goes on two small lines
+      const fuelName = (value, col, y, name) => {
+        const [a, b] = L.cols[col], w = b - a - 10, whole = clean(value, name);
+        const lines = fuelLines(whole, w, t => font.widthOfTextAtSize(t, MIN));
+        if (lines.length === 1) return cell(value, col, y, name);
+        lines.forEach((line, i) => put(line, a + 5, y + 8 - 12.5 * i, w, { size: MIN, centre: true, name, whole }));
+      };
       const time = text => { const m = window.Calc.parseTime(text); return m === null ? '' : window.Calc.clock(m); };
 
       put(record.task, L.task.x, L.task.y, L.task.w, { size: 26, font: bold, color: rgb(0.8, 0.1, 0.1), name: 'Task number' });
@@ -74,7 +92,7 @@
         cell(result.times[i], 'time', y, n + 'time');
         cell(leg.pob, 'pob', y, n + 'POB');
         cell(leg.cls, 'cls', y, n + 'Class');
-        if (i === 0) { cell(result.fuel, 'qty', y, 'Fuel quantity'); cell(record.floc, 'floc', y, 'Fuel location'); cell(record.sup, 'sup', y, 'Supplier'); }
+        if (i === 0) { cell(result.fuel, 'qty', y, 'Fuel quantity'); fuelName(record.floc, 'floc', y, 'Fuel location'); fuelName(record.sup, 'sup', y, 'Supplier'); }
       });
       put(result.total.toFixed(2), L.total.x[0], L.total.y, L.total.x[1] - L.total.x[0], { centre: true, font: bold, name: 'Total' });
       const n = L.pageNumber;
