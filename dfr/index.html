@@ -7,45 +7,41 @@
 <meta name="robots" content="noindex">
 <title>Daily flying record</title>
 <link rel="icon" href="data:,">
+<!-- from the Home Screen it opens full screen, without Safari's bars -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="DFR">
+<meta name="theme-color" content="#f4f5f6">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <main>
 <section id="flight" aria-labelledby="h-flight">
-  <h1 id="h-flight">Flight</h1>
-  <div class="cols">
-  <div>
-  <h2 class="first wide">Record</h2>
-  <div class="group">
-    <div class="row"><label for="task">Task number</label><input id="task" name="dfr-reference" autocorrect="off" spellcheck="false" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Required"></div>
-    <div class="row"><label for="date">Date</label><input id="date" type="date"></div>
+  <h1 id="h-flight" class="sr">Flight</h1>
+  <div class="hero">
+    <span class="disc" aria-hidden="true"></span><span class="ring" aria-hidden="true"></span>
+    <div class="task"><label for="task">Task number</label><input id="task" name="dfr-reference" autocorrect="off" spellcheck="false" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Required"></div>
+    <div class="when"><span id="day" aria-hidden="true"></span><span id="month" aria-hidden="true"></span><input id="date" type="date" min="2020-01-01" max="2099-12-31" aria-label="Date"></div>
   </div>
-  <h2>Client</h2>
   <div class="group">
-    <div class="row"><label for="client">Name</label><select id="client"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
-    <div class="row tall"><label for="address">Address</label><textarea id="address" rows="3" maxlength="200"></textarea></div>
-  </div>
-  <p class="note" id="addressNote" aria-live="polite"></p>
-  </div>
-  <div>
-  <h2 class="first">Aircraft and crew</h2>
-  <div class="group">
+    <div class="row"><label for="client">Client</label><select id="client"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
+    <div class="row tall"><label for="address">Address</label><textarea id="address" rows="3" maxlength="200"></textarea><p class="note" id="addressNote" aria-live="polite"></p></div>
     <div class="row"><label for="aircraft">Aircraft</label><select id="aircraft"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
     <div class="row"><label for="pilot">Pilot</label><select id="pilot"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
     <div class="row"><label for="loc">Location</label><select id="loc"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
   </div>
-  <h2>Type of operation</h2>
   <div class="segment" role="group" aria-label="Type of operation">
     <button type="button" data-op="Passengers">Passengers</button>
     <button type="button" data-op="Cargo">Cargo</button>
   </div>
-  <div class="group gap"><button type="button" class="row danger" id="newRecord">Start a new record</button></div>
-  </div>
-  </div>
-  <button type="button" class="main" data-go="legs">Continue</button>
+  <button type="button" class="main" data-go="legs">Continue to legs</button>
+  <button type="button" class="quiet danger" id="newRecord">Start a new record</button>
 </section>
 <section id="legs" aria-labelledby="h-legs" hidden>
-  <h1 id="h-legs">Legs</h1>
+  <div class="hero"><span class="disc" aria-hidden="true"></span><span class="ring" aria-hidden="true"></span><h1 id="h-legs">Legs</h1></div>
   <h2 class="first">Leg 1</h2>
   <div class="group">
     <div class="row"><label for="from">From</label><input id="from" maxlength="30"></div>
@@ -57,7 +53,7 @@
   <button type="button" class="main" data-go="send">Continue</button>
 </section>
 <section id="send" aria-labelledby="h-send" hidden>
-  <h1 id="h-send">Send</h1>
+  <div class="hero"><span class="disc" aria-hidden="true"></span><span class="ring" aria-hidden="true"></span><h1 id="h-send">Send</h1></div>
   <h2 class="first">Your empty company form</h2>
   <div class="group">
     <div class="row"><label for="form">PDF file</label><input type="file" id="form" accept="application/pdf"></div>
@@ -80,7 +76,7 @@
 </dialog>
 <dialog id="confirm" aria-labelledby="confirmTitle">
   <h2 id="confirmTitle">Start a new record?</h2>
-  <p>The task number and the legs are cleared. Saved names stay.</p>
+  <p>The task number and the legs are cleared, and the date is set to today. Saved names stay.</p>
   <div class="buttons"><button type="button" id="keep">Cancel</button><button type="button" class="danger" id="clear">Start new</button></div>
 </dialog>
 <script src="js/calc.js"></script>

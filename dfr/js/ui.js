@@ -12,6 +12,28 @@
   // shown over the page on every screen, so it cannot be missed and nothing moves
   function save() { $('saveError').hidden = window.Store.save(state); }
 
+  // the date is shown large over the date field, which lies invisibly on top of it
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function showDate() {
+    const [y, m, day] = draft().date.split('-');
+    $('day').textContent = Number(day);
+    $('month').textContent = MONTHS[m - 1] + ' ' + y;
+  }
+
+  function fitTask() {
+    const t = $('task');
+    t.classList.remove('long', 'longer');
+    for (const size of ['long', 'longer']) {
+      if (t.scrollWidth <= t.clientWidth) return;
+      t.className = t.className.replace(/\blong(er)?\b/, '') + ' ' + size;
+    }
+  }
+
+  // Tab or typing means a keyboard; a tap or click means not
+  const keys = on => document.body.classList.toggle('keys', on);
+  document.addEventListener('keydown', e => { if (e.key === 'Tab' || (e.target.id === 'date' && /^(\d|Arrow)/.test(e.key))) keys(true); });
+  document.addEventListener('pointerdown', () => keys(false));
+
   // an empty value reads differently from a filled one
   const mark = () => ['task', 'client', 'aircraft', 'pilot', 'loc'].forEach(id => $(id).classList.toggle('empty', !$(id).value));
 
@@ -24,7 +46,9 @@
       $(id).value = d[id];
     });
     $('task').value = d.task;
+    fitTask();
     $('date').value = d.date;
+    showDate();
     $('address').value = window.State.addressOf(state, d.client);
     $('address').readOnly = !d.client;
     $('address').placeholder = d.client ? 'Street or PO box\nTown\nCountry' : 'Choose a client first';
@@ -52,14 +76,18 @@
       if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     window.scrollTo(0, 0);
+    fitTask(); // a hidden field cannot be measured
   }
 
-  $('task').addEventListener('input', () => { draft().task = $('task').value.trim(); mark(); save(); });
+  $('task').addEventListener('input', () => { draft().task = $('task').value.trim(); fitTask(); mark(); save(); });
   // while the date is half typed the field is empty: keep the old date until it is complete
   $('date').addEventListener('change', () => {
-    if (!$('date').value) return;
-    draft().date = $('date').value; draft().dateChosen = true; save();
+    // while the year is being typed it passes through 0002, 0020, 0202
+    if (!$('date').value || !$('date').validity.valid) return;
+    draft().date = $('date').value; draft().dateChosen = true; save(); showDate();
   });
+  // a desktop browser opens its calendar only from the small icon, which is hidden here
+  $('date').addEventListener('click', () => { try { $('date').showPicker(); } catch (e) { /* the phone opens it by itself */ } });
   $('date').addEventListener('blur', () => { $('date').value = draft().date; });
   Object.keys(PICKS).forEach(id => $(id).addEventListener('change', () => {
     if ($(id).value === ADD) {
