@@ -43,6 +43,8 @@
           const hundredths = Math.round(chain * 100 / 60);
           total += hundredths;
           time = (hundredths / 100).toFixed(2);
+          // over 6 h across NSD legs (Danny, 26 Dec 2026); one long leg is already said above
+          if (i > 0 && legs[i - 1].nsd && chain > 360 && length <= 360) warn('NSD: engine running longer than 6 hours. Please check.');
         }
         chain = null;
         broken = false;

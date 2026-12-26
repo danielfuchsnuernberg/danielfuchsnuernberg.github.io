@@ -23,7 +23,7 @@
   <h1 id="h-flight" class="sr">Flight</h1>
   <div class="hero">
     <div class="task"><label for="task">Task number</label><input id="task" name="dfr-reference" autocorrect="off" spellcheck="false" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Required"></div>
-    <div class="when"><span class="cap" aria-hidden="true">Date</span><span class="shown" aria-hidden="true"><span id="day" aria-hidden="true"></span> <span id="month" aria-hidden="true"></span><span id="month"></span></span><input id="date" type="date" min="2020-01-01" max="2099-12-31" aria-label="Date"></div>
+    <div class="when"><span class="cap" aria-hidden="true">Date</span><span class="shown" aria-hidden="true"><span id="day" aria-hidden="true"></span> <span id="month" aria-hidden="true"></span></span><input id="date" type="date" min="2020-01-01" max="2099-12-31" aria-label="Date"></div>
   </div>
   <div class="group">
     <div class="row"><label for="client">Client</label><select id="client"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
@@ -41,13 +41,9 @@
 </section>
 <section id="legs" aria-labelledby="h-legs" hidden>
   <div class="hero"><h1 id="h-legs">Legs</h1></div>
-  <h2 class="first">Leg 1</h2>
-  <div class="group">
-    <div class="row"><label for="from">From</label><input id="from" maxlength="30"></div>
-    <div class="row"><label for="to">To</label><input id="to" maxlength="30"></div>
-    <div class="row"><label for="on">Engine on</label><input id="on" inputmode="numeric" maxlength="5" placeholder="0000"></div>
-    <div class="row"><label for="off">Engine off</label><input id="off" inputmode="numeric" maxlength="5" placeholder="0000"></div>
-  </div>
+  <div id="legList"></div>
+  <button type="button" class="add" id="addLeg">Add a leg</button>
+  <p class="note" id="legsFull" aria-live="polite"></p>
   <p class="note num" id="sum" aria-live="polite"></p>
   <button type="button" class="main" data-go="send">Continue</button>
 </section>
@@ -74,10 +70,31 @@
   <div class="buttons"><button type="button" id="addCancel">Cancel</button><button type="button" id="addOk">Add</button></div>
 </dialog>
 <dialog id="confirm" aria-labelledby="confirmTitle">
-  <h2 id="confirmTitle">Start a new record?</h2>
-  <p>The task number and the legs are cleared, and the date is set to today. Saved names stay.</p>
-  <div class="buttons"><button type="button" id="keep">Cancel</button><button type="button" class="danger" id="clear">Start new</button></div>
+  <h2 id="confirmTitle"></h2>
+  <p id="confirmText"></p>
+  <div class="buttons"><button type="button" id="keep">Cancel</button><button type="button" class="danger" id="clear"></button></div>
 </dialog>
+<template id="legTpl">
+  <div class="leg" role="group">
+    <div class="legHead"><h2></h2><button type="button" class="remove danger">Remove</button></div>
+    <div class="group">
+      <div class="cols">
+        <div class="row"><label data-for="from">From</label><select data-k="from"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
+        <div class="row"><label data-for="to">To</label><select data-k="to"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
+      </div>
+      <div class="cols">
+        <div class="row"><label data-for="on">Engine on</label><input data-k="on" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="hhmm"><span class="hint" data-hint="on" aria-live="polite"></span></div>
+        <div class="row"><label data-for="off">Engine off</label><input data-k="off" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="hhmm"><span class="hint" data-hint="off" aria-live="polite"></span></div>
+      </div>
+      <div class="cols three">
+        <button type="button" class="switch" role="switch" data-k="nsd"><span>NSD</span><i aria-hidden="true"></i></button>
+        <div class="row"><label data-for="pob">POB</label><input data-k="pob" inputmode="numeric" autocomplete="off" maxlength="2"></div>
+        <div class="row"><label data-for="cls">Class</label><input data-k="cls" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="2"></div>
+      </div>
+      <div class="legTime"><div><span class="cap">Flight time</span><span class="legNote" aria-live="polite"></span></div><output></output></div>
+    </div>
+  </div>
+</template>
 <script src="js/calc.js"></script>
 <script src="js/state.js"></script>
 <script src="js/store.js"></script>

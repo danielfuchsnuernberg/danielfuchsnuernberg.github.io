@@ -1,13 +1,13 @@
-// Screens. F1 (Flight) is complete; Legs holds one leg until F2; Send is the thin version until F5/F6.
+// Screens. F1 (Flight) and F2 (Legs) are complete; Send is the thin version until F5/F6.
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
   const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
   const state = window.State.normalize(window.Store.load(), today());
-  const draft = () => state.draft, leg = () => state.draft.legs[0];
+  const draft = () => state.draft;
   const PICKS = { client: 'client', aircraft: 'aircraft', pilot: 'pilot', loc: 'place' };
   const ADD = '__add';
-  let template = null, warned = '', adding = null;
+  let template = null, warned = '', adding = null, confirmed = null;
 
   // shown over the page on every screen, so it cannot be missed and nothing moves
   function save() { $('saveError').hidden = window.Store.save(state); }
@@ -35,16 +35,121 @@
   document.addEventListener('pointerdown', () => keys(false));
 
   // an empty value reads differently from a filled one
-  const mark = () => ['task', 'client', 'aircraft', 'pilot', 'loc'].forEach(id => $(id).classList.toggle('empty', !$(id).value));
+  const mark = () => [...['task', 'client', 'aircraft', 'pilot', 'loc'].map($), ...$('legList').querySelectorAll('select')].forEach(e => e.classList.toggle('empty', !e.value));
+
+  function fill(select, list, value) {
+    const values = state.lists[list].slice();
+    if (value && !values.includes(value)) values.push(value);
+    select.replaceChildren(new Option('Choose', ''), ...values.map(v => new Option(v, v)), new Option('Add new…', ADD));
+    select.value = value;
+  }
+
+  // "Add new…" in any list: ask for the name, then hand it to set
+  function askName(list, set) {
+    adding = { list, set };
+    $('addName').value = '';
+    $('add').showModal();
+    // a phone shows its keyboard when the field is tapped, not before (it flashed and left)
+    if (document.body.classList.contains('keys')) $('addName').focus();
+  }
+
+  function ask(title, text, yes, then) {
+    $('confirmTitle').textContent = title;
+    $('confirmText').textContent = text;
+    $('clear').textContent = yes;
+    confirmed = then;
+    $('confirm').showModal();
+  }
+
+  const at = (card, k) => card.querySelector('[data-k=' + k + ']');
+
+  function newCard(i) {
+    const card = $('legTpl').content.firstElementChild.cloneNode(true), n = i + 1;
+    card.setAttribute('aria-label', 'Leg ' + n);
+    card.querySelector('h2').textContent = 'Leg ' + n;
+    card.querySelector('.remove').setAttribute('aria-label', 'Remove leg ' + n);
+    card.querySelectorAll('label').forEach(l => {
+      const field = at(card, l.dataset.for);
+      field.id = l.dataset.for + n;
+      l.htmlFor = field.id;
+    });
+    at(card, 'nsd').setAttribute('aria-label', 'No shut down after leg ' + n);
+    const leg = () => draft().legs[i];
+    ['from', 'to'].forEach(k => at(card, k).addEventListener('change', () => {
+      const s = at(card, k);
+      if (s.value === ADD) {
+        s.value = leg()[k];
+        s.blur();
+        return askName('place', name => { leg()[k] = name; });
+      }
+      leg()[k] = s.value;
+      save(); notes();
+    }));
+    ['on', 'off', 'pob', 'cls'].forEach(k => {
+      const f = at(card, k);
+      f.addEventListener('input', () => {
+        if (k !== 'cls') f.value = f.value.replace(/(\d:\d\d):\d\d/, '$1').replace(/\D/g, '').slice(0, k === 'pob' ? 2 : 4);
+        leg()[k] = f.value;
+        save(); notes();
+      });
+      f.addEventListener('blur', () => notes());
+      f.addEventListener('focus', () => notes());
+    });
+    at(card, 'nsd').addEventListener('click', () => { leg().nsd = !leg().nsd; save(); paint(); });
+    card.querySelector('.remove').addEventListener('click', () => ask('Remove leg ' + n + '?', 'Its places, times and numbers are deleted.', 'Remove leg', () => {
+      window.State.removeLeg(state, i);
+      $('legsFull').textContent = '';
+      save(); paint();
+    }));
+    return card;
+  }
+
+  function paintLegs() {
+    const box = $('legList'), legs = draft().legs;
+    while (box.children.length < legs.length) box.appendChild(newCard(box.children.length));
+    while (box.children.length > legs.length) box.lastElementChild.remove();
+    legs.forEach((leg, i) => {
+      const card = box.children[i];
+      ['from', 'to'].forEach(k => fill(at(card, k), 'place', leg[k]));
+      ['on', 'off', 'pob', 'cls'].forEach(k => { at(card, k).value = leg[k]; });
+      at(card, 'nsd').setAttribute('aria-checked', String(leg.nsd));
+      card.querySelector('.remove').style.visibility = legs.length > 1 ? '' : 'hidden';
+    });
+  }
+
+  // why a leg has no flight time: its own times, or those of an NSD leg it closes
+  function missingTime(i) {
+    const legs = draft().legs, gap = l => window.Calc.parseTime(l.on) === null || window.Calc.parseTime(l.off) === null;
+    if (gap(legs[i])) return legs[i].on || legs[i].off || legs[i].nsd ? 'Check engine on and off.' : '';
+    if (!legs[i].nsd) for (let j = i - 1; j >= 0 && legs[j].nsd; j--) if (gap(legs[j])) return 'Check the times on leg ' + (j + 1) + '.';
+    return '';
+  }
+
+  // the clock time behind the digits; "Not a time" waits until the number is finished
+  function legNotes(result) {
+    draft().legs.forEach((leg, i) => {
+      const card = $('legList').children[i];
+      let typing = false;
+      ['on', 'off'].forEach(k => {
+        const busy = document.activeElement === at(card, k) && leg[k].length < 4, m = window.Calc.parseTime(leg[k]);
+        typing = typing || busy;
+        const hint = card.querySelector('[data-hint=' + k + ']');
+        hint.textContent = m !== null ? window.Calc.clock(m) : leg[k] && !busy ? 'Not a time' : '';
+        hint.classList.toggle('bad', m === null);
+      });
+      card.querySelector('output').textContent = result.times[i] || '–';
+      // missing times are said at the fields themselves
+      const said = result.warnings.filter(w => w.leg === i + 1 && !w.text.startsWith('Engine')).map(w => w.text);
+      // not while this leg's times are being entered, and one reason at a time
+      const entering = document.activeElement === at(card, 'on') || document.activeElement === at(card, 'off');
+      const why = missingTime(i);
+      card.querySelector('.legNote').textContent = typing ? '' : why ? (entering ? '' : why) : said.join(' ');
+    });
+  }
 
   function paint() {
     const d = draft();
-    Object.entries(PICKS).forEach(([id, list]) => {
-      const values = state.lists[list].slice();
-      if (d[id] && !values.includes(d[id])) values.push(d[id]);
-      $(id).replaceChildren(new Option('Choose', ''), ...values.map(v => new Option(v, v)), new Option('Add new…', ADD));
-      $(id).value = d[id];
-    });
+    Object.entries(PICKS).forEach(([id, list]) => fill($(id), list, d[id]));
     $('task').value = d.task;
     fitTask();
     $('date').value = d.date;
@@ -52,7 +157,7 @@
     $('address').value = window.State.addressOf(state, d.client);
     $('address').readOnly = !d.client;
     $('address').placeholder = d.client ? 'Street or PO box\nTown\nCountry' : 'Choose a client first';
-    ['from', 'to', 'on', 'off'].forEach(k => { $(k).value = leg()[k]; });
+    paintLegs();
     document.querySelectorAll('[data-op]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.op === d.op)));
     notes();
   }
@@ -66,8 +171,12 @@
     $('addressNote').textContent = lines.length > 3 ? 'Only 3 lines print on the form.'
       : lines.some(l => ruler.measureText(l).width > window.Layout.address.w) ? 'A line is too long and will be cut off.' : '';
     mark();
-    const r = window.Calc.compute(draft());
-    $('sum').textContent = r.times[0] ? r.times[0] + ' h · fuel ' + r.fuel : '';
+    // a time still being typed is not counted yet, so no half-typed totals flash by
+    const a = document.activeElement, k = a && a.dataset.k, busy = (k === 'on' || k === 'off') && a.value.length < 4;
+    const legs = draft().legs.map((l, i) => busy && $('legList').children[i].contains(a) ? Object.assign({}, l, { [k]: '' }) : l);
+    const r = window.Calc.compute(Object.assign({}, draft(), { legs }));
+    legNotes(r);
+    $('sum').textContent = r.times.some(t => t && t !== 'NSD') ? r.total.toFixed(2) + ' h · fuel ' + r.fuel : '';
   }
 
   function show(name) {
@@ -76,6 +185,7 @@
       if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     window.scrollTo(0, 0);
+    $('msg').textContent = ''; warned = ''; // an old message would speak about old entries
     fitTask(); // a hidden field cannot be measured
   }
 
@@ -91,14 +201,9 @@
   $('date').addEventListener('blur', () => { $('date').value = draft().date; });
   Object.keys(PICKS).forEach(id => $(id).addEventListener('change', () => {
     if ($(id).value === ADD) {
-      adding = id;
       $(id).value = draft()[id];
-      $('addName').value = '';
       $(id).blur();
-      $('add').showModal();
-      // a phone shows its keyboard when the field is tapped, not before (it flashed and left)
-      if (document.body.classList.contains('keys')) $('addName').focus();
-      return;
+      return askName(PICKS[id], name => { draft()[id] = name; });
     }
     draft()[id] = $(id).value;
     save(); paint();
@@ -108,9 +213,9 @@
     notes();
   });
   const addOk = () => {
-    const name = window.State.addName(state, PICKS[adding], $('addName').value);
+    const name = window.State.addName(state, adding.list, $('addName').value);
     if (!name) return;
-    draft()[adding] = name;
+    adding.set(name);
     $('add').close();
     save(); paint();
   };
@@ -119,20 +224,23 @@
   $('addCancel').addEventListener('click', () => $('add').close());
 
   document.querySelectorAll('[data-op]').forEach(b => b.addEventListener('click', () => { draft().op = b.dataset.op; save(); paint(); }));
-  $('newRecord').addEventListener('click', () => $('confirm').showModal());
-  $('keep').addEventListener('click', () => $('confirm').close());
-  $('clear').addEventListener('click', () => {
+  $('newRecord').addEventListener('click', () => ask('Start a new record?', 'The task number and the legs are cleared, and the date is set to today. Saved names stay.', 'Start new', () => {
     window.State.newRecord(state, today());
-    $('confirm').close();
     $('msg').textContent = '';
+    $('legsFull').textContent = '';
     save(); paint();
-  });
-
-  ['from', 'to', 'on', 'off'].forEach(k => $(k).addEventListener('input', () => {
-    if (k === 'on' || k === 'off') $(k).value = $(k).value.replace(/\D/g, '').slice(0, 4);
-    leg()[k] = $(k).value;
-    save(); notes();
   }));
+  $('keep').addEventListener('click', () => $('confirm').close());
+  $('clear').addEventListener('click', () => { $('confirm').close(); confirmed(); });
+
+  $('addLeg').addEventListener('click', () => {
+    if (!window.State.addLeg(state)) {
+      $('legsFull').textContent = 'The form has 13 rows. For more legs, make a second record.';
+      return;
+    }
+    save(); paint();
+    $('legList').lastElementChild.scrollIntoView({ block: 'start' });
+  });
 
   document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
@@ -157,13 +265,14 @@
     const say = text => { $('msg').textContent = text; };
     const rec = draft(), result = window.Calc.compute(rec);
     if (!template) return say('Load your empty form first.');
-    if (window.Calc.parseTime(leg().on) === null || window.Calc.parseTime(leg().off) === null) return say(result.warnings[0].text);
+    const bad = rec.legs.findIndex(l => window.Calc.parseTime(l.on) === null || window.Calc.parseTime(l.off) === null);
+    if (bad >= 0) return say('Leg ' + (bad + 1) + ': engine ON or OFF is missing or not a real time.');
     // other findings are advice: show them, and send on a second tap
-    const advice = result.warnings.filter(w => !w.text.startsWith('Engine')).map(w => w.text);
+    const advice = result.warnings.filter(w => !w.text.startsWith('Engine')).map(w => 'Leg ' + w.leg + ': ' + w.text);
     const missing = [['task', 'Task number'], ['client', 'Client'], ['aircraft', 'Aircraft'], ['pilot', 'Pilot'], ['loc', 'Location']].filter(([k]) => !rec[k]).map(([, label]) => label);
     if (rec.client && !window.State.addressOf(state, rec.client).trim()) missing.push('Address');
     if (missing.length) advice.push('Empty: ' + missing.join(', ') + '.');
-    if (!leg().from || !leg().to) advice.push('From or To is empty.');
+    rec.legs.forEach((l, i) => { if (!l.from || !l.to) advice.push('Leg ' + (i + 1) + ': From or To is empty.'); });
     try {
       const bytes = await window.Pdf.make(template, rec, result, window.State.addressOf(state, rec.client));
       advice.push(...bytes.warnings); // cut or replaced text is told before anything leaves

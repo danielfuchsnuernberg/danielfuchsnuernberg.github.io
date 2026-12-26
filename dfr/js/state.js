@@ -44,12 +44,27 @@
 
   const addressOf = (state, client) => (Object.prototype.hasOwnProperty.call(state.addr, client) ? state.addr[client] : '');
 
+  const MAX_LEGS = 13; // the form has 13 rows
+
+  // A new leg starts where the last one ended. False when the form is full.
+  function addLeg(state) {
+    const legs = state.draft.legs;
+    if (legs.length >= MAX_LEGS) return false;
+    legs.push(leg({ from: legs[legs.length - 1].to }));
+    return true;
+  }
+
+  // the record always keeps one leg
+  function removeLeg(state, i) {
+    if (state.draft.legs.length > 1) state.draft.legs.splice(i, 1);
+  }
+
   // Task number and legs are cleared; client, aircraft, pilot and places stay.
   function newRecord(state, today) {
     state.draft = Object.assign(state.draft, { task: '', date: today, dateChosen: false, legs: [leg({})] });
   }
 
-  const api = { normalize, addName, addressOf, newRecord };
+  const api = { normalize, addName, addressOf, newRecord, addLeg, removeLeg };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.State = api;
 })(this);
