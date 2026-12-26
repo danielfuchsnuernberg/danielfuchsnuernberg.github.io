@@ -1,29 +1,112 @@
-// Thin first version: one flight, one leg, to prove the whole round trip.
+// Screens. F1 (Flight) is complete; Legs holds one leg until F2; Send is the thin version until F5/F6.
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
-  const state = window.Store.load(), ids = ['task', 'from', 'to', 'on', 'off'];
-  let template = null;
-  let warned = '';
   const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-  const record = () => ({ date: today(), task: $('task').value.trim(), legs: [{ from: $('from').value.trim(), to: $('to').value.trim(), on: $('on').value, off: $('off').value, nsd: false }] });
+  const state = window.State.normalize(window.Store.load(), today());
+  const draft = () => state.draft, leg = () => state.draft.legs[0];
+  const PICKS = { client: 'client', aircraft: 'aircraft', pilot: 'pilot', loc: 'place' };
+  const ADD = '__add';
+  let template = null, warned = '', adding = null;
+
+  // shown over the page on every screen, so it cannot be missed and nothing moves
+  function save() { $('saveError').hidden = window.Store.save(state); }
+
+  // an empty value reads differently from a filled one
+  const mark = () => ['task', 'client', 'aircraft', 'pilot', 'loc'].forEach(id => $(id).classList.toggle('empty', !$(id).value));
 
   function paint() {
-    const r = window.Calc.compute(record());
+    const d = draft();
+    Object.entries(PICKS).forEach(([id, list]) => {
+      const values = state.lists[list].slice();
+      if (d[id] && !values.includes(d[id])) values.push(d[id]);
+      $(id).replaceChildren(new Option('Choose', ''), ...values.map(v => new Option(v, v)), new Option('Add new…', ADD));
+      $(id).value = d[id];
+    });
+    $('task').value = d.task;
+    $('date').value = d.date;
+    $('address').value = window.State.addressOf(state, d.client);
+    $('address').readOnly = !d.client;
+    $('address').placeholder = d.client ? 'Up to 3 lines' : 'Choose a client';
+    ['from', 'to', 'on', 'off'].forEach(k => { $(k).value = leg()[k]; });
+    document.querySelectorAll('[data-op]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.op === d.op)));
+    notes();
+  }
+
+  // the PDF uses Helvetica, shrunk to 12 pt at the least
+  const ruler = document.createElement('canvas').getContext('2d');
+  ruler.font = '12px Helvetica, Arial, sans-serif';
+
+  function notes() {
+    const lines = $('address').value.split('\n').filter(l => l.trim());
+    $('addressNote').textContent = lines.length > 3 ? 'Only 3 lines print on the form.'
+      : lines.some(l => ruler.measureText(l).width > window.Layout.address.w) ? 'A line is too long and will be cut off.' : '';
+    mark();
+    const r = window.Calc.compute(draft());
     $('sum').textContent = r.times[0] ? r.times[0] + ' h · fuel ' + r.fuel : '';
   }
-  function showForm() { $('formState').textContent = template ? 'Form loaded on this device.' : 'No form loaded yet.'; }
 
-  ids.forEach(id => {
-    $(id).value = (state.draft || {})[id] || '';
-    $(id).addEventListener('input', () => {
-      if (id === 'on' || id === 'off') $(id).value = $(id).value.replace(/\D/g, '').slice(0, 4);
-      state.draft = Object.assign(state.draft || {}, { [id]: $(id).value });
-      if (!window.Store.save(state)) $('msg').textContent = 'Not saved on this device.';
-      paint();
+  function show(name) {
+    document.querySelectorAll('main section').forEach(s => { s.hidden = s.id !== name; });
+    document.querySelectorAll('nav button').forEach(b => {
+      if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+    window.scrollTo(0, 0);
+  }
+
+  $('task').addEventListener('input', () => { draft().task = $('task').value.trim(); mark(); save(); });
+  // while the date is half typed the field is empty: keep the old date until it is complete
+  $('date').addEventListener('change', () => {
+    if (!$('date').value) return;
+    draft().date = $('date').value; draft().dateChosen = true; save();
+  });
+  $('date').addEventListener('blur', () => { $('date').value = draft().date; });
+  Object.keys(PICKS).forEach(id => $(id).addEventListener('change', () => {
+    if ($(id).value === ADD) {
+      adding = id;
+      $(id).value = draft()[id];
+      $('addName').value = '';
+      $('add').showModal();
+      return;
+    }
+    draft()[id] = $(id).value;
+    save(); paint();
+  }));
+  $('address').addEventListener('input', () => {
+    if (draft().client) { state.addr[draft().client] = $('address').value; save(); }
+    notes();
+  });
+  const addOk = () => {
+    const name = window.State.addName(state, PICKS[adding], $('addName').value);
+    if (!name) return;
+    draft()[adding] = name;
+    $('add').close();
+    save(); paint();
+  };
+  $('addOk').addEventListener('click', addOk);
+  $('addName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addOk(); } });
+  $('addCancel').addEventListener('click', () => $('add').close());
+
+  document.querySelectorAll('[data-op]').forEach(b => b.addEventListener('click', () => { draft().op = b.dataset.op; save(); paint(); }));
+  $('newRecord').addEventListener('click', () => $('confirm').showModal());
+  $('keep').addEventListener('click', () => $('confirm').close());
+  $('clear').addEventListener('click', () => {
+    window.State.newRecord(state, today());
+    $('confirm').close();
+    $('msg').textContent = '';
+    save(); paint();
   });
 
+  ['from', 'to', 'on', 'off'].forEach(k => $(k).addEventListener('input', () => {
+    if (k === 'on' || k === 'off') $(k).value = $(k).value.replace(/\D/g, '').slice(0, 4);
+    leg()[k] = $(k).value;
+    save(); notes();
+  }));
+
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
+
+  const showForm = () => { $('formState').textContent = template ? 'Form loaded on this device.' : 'No form loaded yet.'; };
   $('form').addEventListener('change', async () => {
     const file = $('form').files[0];
     if (!file) return;
@@ -39,26 +122,29 @@
     } catch (e) { $('formState').textContent = 'That is not your empty form. ' + (template ? 'The form loaded before is kept.' : 'Choose it as a PDF.'); }
   });
 
-  $('send').addEventListener('click', async () => {
+  $('make').addEventListener('click', async () => {
     const say = text => { $('msg').textContent = text; };
-    const rec = record(), result = window.Calc.compute(rec);
+    const rec = draft(), result = window.Calc.compute(rec);
     if (!template) return say('Load your empty form first.');
-    const leg = rec.legs[0];
-    if (window.Calc.parseTime(leg.on) === null || window.Calc.parseTime(leg.off) === null) return say(result.warnings[0].text);
+    if (window.Calc.parseTime(leg().on) === null || window.Calc.parseTime(leg().off) === null) return say(result.warnings[0].text);
     // other findings are advice: show them, and send on a second tap
-    const advice = result.warnings.map(w => w.text);
-    if (!rec.task) advice.push('Task number is empty.');
-    if (!leg.from || !leg.to) advice.push('From or To is empty.');
-    const key = JSON.stringify([rec, advice]);
-    if (advice.length && warned !== key) { warned = key; return say(advice.join(' ') + ' Tap again to send anyway.'); }
-    if (!window.Pdf.ready()) return say('The PDF part is not installed yet.');
+    const advice = result.warnings.filter(w => !w.text.startsWith('Engine')).map(w => w.text);
+    const missing = [['task', 'Task number'], ['client', 'Client'], ['aircraft', 'Aircraft'], ['pilot', 'Pilot'], ['loc', 'Location']].filter(([k]) => !rec[k]).map(([, label]) => label);
+    if (rec.client && !window.State.addressOf(state, rec.client).trim()) missing.push('Address');
+    if (missing.length) advice.push('Empty: ' + missing.join(', ') + '.');
+    if (!leg().from || !leg().to) advice.push('From or To is empty.');
     try {
-      const bytes = await window.Pdf.make(template, rec, result);
-      // address comes with the client list (F1); none in this thin version
+      const bytes = await window.Pdf.make(template, rec, result, window.State.addressOf(state, rec.client));
+      advice.push(...bytes.warnings); // cut or replaced text is told before anything leaves
+      const key = JSON.stringify([rec, advice]);
+      if (advice.length && warned !== key) { warned = key; return say(advice.join(' ') + ' Tap again to send anyway.'); }
       const how = await window.Share.send(bytes, 'DFR-' + (rec.task.replace(/[^\w-]/g, '') || 'record') + '-' + rec.date + '.pdf');
-      say({ shared: 'Handed to the share menu.', saved: 'PDF saved. Attach it to your mail.', cancelled: 'Sharing cancelled.' }[how] + (bytes.warnings.length ? ' Check the PDF: ' + bytes.warnings.join(' ') : ''));
+      say({ shared: 'Handed to the share menu.', saved: 'PDF saved. Attach it to your mail.', cancelled: 'Sharing cancelled.' }[how]);
     } catch (e) { say('The PDF could not be made or shared. Nothing was sent. (' + e.name + ')'); }
   });
+
+  // another tab saved: take its data, so this tab does not write an old copy over it
+  window.addEventListener('storage', () => { Object.assign(state, window.State.normalize(window.Store.load(), today())); paint(); });
 
   window.Store.getTemplate().then(t => { template = template || t || null; showForm(); }).catch(() => { $('formState').textContent = 'This browser cannot keep the form.'; });
   paint();

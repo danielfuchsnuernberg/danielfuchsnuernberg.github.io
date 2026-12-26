@@ -11,26 +11,80 @@
 </head>
 <body>
 <main>
-<h1>Daily flying record</h1>
-<section class="card">
-  <label for="form">Your empty company form (PDF, once)</label>
-  <input type="file" id="form" accept="application/pdf">
-  <p class="hint" id="formState" aria-live="polite"></p>
-</section>
-<section class="card">
-  <label for="task">Daily task number</label><input id="task" maxlength="12" autocapitalize="characters">
-  <div class="two">
-    <div><label for="from">From</label><input id="from" maxlength="30"></div>
-    <div><label for="to">To</label><input id="to" maxlength="30"></div>
-    <div><label for="on">Engine ON</label><input id="on" inputmode="numeric" maxlength="5" placeholder="0000"></div>
-    <div><label for="off">Engine OFF</label><input id="off" inputmode="numeric" maxlength="5" placeholder="0000"></div>
+<section id="flight" aria-labelledby="h-flight">
+  <h1 id="h-flight">Flight</h1>
+  <div class="cols">
+  <div>
+  <h2 class="first">Record</h2>
+  <div class="group">
+    <div class="row"><label for="task">Task number</label><input id="task" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Required"></div>
+    <div class="row"><label for="date">Date</label><input id="date" type="date"></div>
   </div>
-  <p class="hint" id="sum" aria-live="polite"></p>
+  <h2>Client</h2>
+  <div class="group">
+    <div class="row"><label for="client">Name</label><select id="client"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
+    <div class="row tall"><label for="address">Address</label><textarea id="address" rows="3" maxlength="200"></textarea></div>
+  </div>
+  <p class="note" id="addressNote" aria-live="polite"></p>
+  </div>
+  <div>
+  <h2 class="first">Aircraft and crew</h2>
+  <div class="group">
+    <div class="row"><label for="aircraft">Aircraft</label><select id="aircraft"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
+    <div class="row"><label for="pilot">Pilot</label><select id="pilot"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
+    <div class="row"><label for="loc">Location</label><select id="loc"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
+  </div>
+  <h2>Type of operation</h2>
+  <div class="segment" role="group" aria-label="Type of operation">
+    <button type="button" data-op="Passengers">Passengers</button>
+    <button type="button" data-op="Cargo">Cargo</button>
+  </div>
+  <div class="group gap"><button type="button" class="row danger" id="newRecord">Start a new record</button></div>
+  </div>
+  </div>
+  <button type="button" class="main" data-go="legs">Continue</button>
 </section>
-<button id="send" class="main">Make PDF and share</button>
-<p class="hint" id="msg" aria-live="polite"></p>
+<section id="legs" aria-labelledby="h-legs" hidden>
+  <h1 id="h-legs">Legs</h1>
+  <h2 class="first">Leg 1</h2>
+  <div class="group">
+    <div class="row"><label for="from">From</label><input id="from" maxlength="30"></div>
+    <div class="row"><label for="to">To</label><input id="to" maxlength="30"></div>
+    <div class="row"><label for="on">Engine on</label><input id="on" inputmode="numeric" maxlength="5" placeholder="0000"></div>
+    <div class="row"><label for="off">Engine off</label><input id="off" inputmode="numeric" maxlength="5" placeholder="0000"></div>
+  </div>
+  <p class="note num" id="sum" aria-live="polite"></p>
+  <button type="button" class="main" data-go="send">Continue</button>
+</section>
+<section id="send" aria-labelledby="h-send" hidden>
+  <h1 id="h-send">Send</h1>
+  <h2 class="first">Your empty company form</h2>
+  <div class="group">
+    <div class="row"><label for="form">PDF file</label><input type="file" id="form" accept="application/pdf"></div>
+  </div>
+  <p class="note" id="formState" aria-live="polite"></p>
+  <button type="button" class="main" id="make">Make PDF and share</button>
+  <p class="note" id="msg" aria-live="polite"></p>
+</section>
 </main>
+<p id="saveError" role="alert" hidden>Not saved on this device. Your entries will be lost if you close the page.</p>
+<nav aria-label="Screens">
+  <button type="button" data-tab="flight" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l18-8-6 16-3-7z"/></svg>Flight</button>
+  <button type="button" data-tab="legs"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 000-6H9a3 3 0 010-6h6.5"/></svg>Legs</button>
+  <button type="button" data-tab="send"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>Send</button>
+</nav>
+<dialog id="add" aria-labelledby="addTitle">
+  <h2 id="addTitle">Add a name</h2>
+  <input id="addName" maxlength="60" autocomplete="off" aria-labelledby="addTitle">
+  <div class="buttons"><button type="button" id="addCancel">Cancel</button><button type="button" id="addOk">Add</button></div>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle">Start a new record?</h2>
+  <p>The task number and the legs are cleared. Saved names stay.</p>
+  <div class="buttons"><button type="button" id="keep">Cancel</button><button type="button" class="danger" id="clear">Start new</button></div>
+</dialog>
 <script src="js/calc.js"></script>
+<script src="js/state.js"></script>
 <script src="js/store.js"></script>
 <script src="js/layout.js"></script>
 <script src="vendor/pdf-lib.min.js"></script>
