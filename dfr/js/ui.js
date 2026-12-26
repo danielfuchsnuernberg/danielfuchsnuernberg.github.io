@@ -5,7 +5,7 @@
   const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
   const state = window.State.normalize(window.Store.load(), today());
   const draft = () => state.draft;
-  const PICKS = { client: 'client', aircraft: 'aircraft', pilot: 'pilot', loc: 'place' };
+  const PICKS = { client: 'client', aircraft: 'aircraft', pilot: 'pilot', loc: 'place', floc: 'place', sup: 'supplier' };
   const ADD = '__add';
   let template = null, warned = '', adding = null, confirmed = null;
 
@@ -35,7 +35,7 @@
   document.addEventListener('pointerdown', () => keys(false));
 
   // an empty value reads differently from a filled one
-  const mark = () => [...['task', 'client', 'aircraft', 'pilot', 'loc'].map($), ...$('legList').querySelectorAll('select')].forEach(e => e.classList.toggle('empty', !e.value));
+  const mark = () => [...['task', ...Object.keys(PICKS)].map($), ...$('legList').querySelectorAll('select')].forEach(e => e.classList.toggle('empty', !e.value));
 
   function fill(select, list, value) {
     const values = state.lists[list].slice();
@@ -170,13 +170,18 @@
     const lines = $('address').value.split('\n').filter(l => l.trim());
     $('addressNote').textContent = lines.length > 3 ? 'Only 3 lines print on the form.'
       : lines.some(l => ruler.measureText(l).width > window.Layout.address.w) ? 'A line is too long and will be cut off.' : '';
+    const long = [['floc', 'Fuel location', 'floc'], ['sup', 'Supplier', 'sup']].filter(([id, , col]) => {
+      const [a, b] = window.Layout.cols[col];
+      return ruler.measureText($(id).value).width > b - a - 10;
+    }).map(([, label]) => label);
+    $('fuelNote').textContent = long.length ? long.join(' and ') + ': too long for the form, it will be cut off.' : '';
     mark();
     // a time still being typed is not counted yet, so no half-typed totals flash by
     const a = document.activeElement, k = a && a.dataset.k, busy = (k === 'on' || k === 'off') && a.value.length < 4;
     const legs = draft().legs.map((l, i) => busy && $('legList').children[i].contains(a) ? Object.assign({}, l, { [k]: '' }) : l);
     const r = window.Calc.compute(Object.assign({}, draft(), { legs }));
     legNotes(r);
-    $('sum').textContent = r.times.some(t => t && t !== 'NSD') ? r.total.toFixed(2) + ' h · fuel ' + r.fuel : '';
+    $('sum').textContent = r.times.some(t => t && t !== 'NSD') ? r.total.toFixed(2) + ' h · fuel ' + r.fuel : '–';
   }
 
   function show(name) {
@@ -269,7 +274,7 @@
     if (bad >= 0) return say('Leg ' + (bad + 1) + ': engine ON or OFF is missing or not a real time.');
     // other findings are advice: show them, and send on a second tap
     const advice = result.warnings.filter(w => !w.text.startsWith('Engine')).map(w => 'Leg ' + w.leg + ': ' + w.text);
-    const missing = [['task', 'Task number'], ['client', 'Client'], ['aircraft', 'Aircraft'], ['pilot', 'Pilot'], ['loc', 'Location']].filter(([k]) => !rec[k]).map(([, label]) => label);
+    const missing = [['task', 'Task number'], ['client', 'Client'], ['aircraft', 'Aircraft'], ['pilot', 'Pilot'], ['loc', 'Location'], ['floc', 'Fuel location'], ['sup', 'Supplier']].filter(([k]) => !rec[k]).map(([, label]) => label);
     if (rec.client && !window.State.addressOf(state, rec.client).trim()) missing.push('Address');
     if (missing.length) advice.push('Empty: ' + missing.join(', ') + '.');
     rec.legs.forEach((l, i) => { if (!l.from || !l.to) advice.push('Leg ' + (i + 1) + ': From or To is empty.'); });

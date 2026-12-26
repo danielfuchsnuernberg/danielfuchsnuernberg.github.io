@@ -27,6 +27,8 @@
       const list = s.lists && Array.isArray(s.lists[k]) ? s.lists[k] : [];
       state.lists[k] = [...new Set(list.map(v => text(v)).filter(usable))];
     });
+    // the company's own supplier is offered from the start (Danny's brief)
+    if (!state.lists.supplier.length) state.lists.supplier.push('MAL');
     if (s.addr && typeof s.addr === 'object') Object.keys(s.addr).filter(usable).forEach(k => { state.addr[k] = text(s.addr[k], 200); });
     return state;
   }

@@ -44,7 +44,17 @@
   <div id="legList"></div>
   <button type="button" class="add" id="addLeg">Add a leg</button>
   <p class="note" id="legsFull" aria-live="polite"></p>
-  <p class="note num" id="sum" aria-live="polite"></p>
+  <div role="group" aria-labelledby="h-fuel">
+    <div class="legHead fuelHead"><h2 id="h-fuel">Fuel</h2></div>
+    <div class="group">
+      <div class="cols">
+        <div class="row"><label for="floc">Location</label><select id="floc"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
+        <div class="row"><label for="sup">Supplier</label><select id="sup"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
+      </div>
+      <div class="legTime"><span class="cap">Total</span><output id="sum" aria-live="polite"></output></div>
+    </div>
+    <p class="note" id="fuelNote" aria-live="polite"></p>
+  </div>
   <button type="button" class="main" data-go="send">Continue</button>
 </section>
 <section id="send" aria-labelledby="h-send" hidden>

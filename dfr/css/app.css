@@ -73,6 +73,7 @@ section:not(#flight) .main{margin-top:24px}
 .switch[aria-checked=true] i{background:var(--accent)}
 .switch[aria-checked=true] i::after{left:18px}
 .switch:focus-visible{outline:2px solid var(--white)}
+.fuelHead{margin:8px 0}
 .legTime{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:72px;padding:12px 20px 8px}
 #legsFull{min-height:34px}
 .cap + .legNote{display:block;font-size:13px}
