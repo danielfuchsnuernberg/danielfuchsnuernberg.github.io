@@ -1,0 +1,58 @@
+// Times, legs, totals, fuel and warnings. No screen code here (CONTRACTS.md).
+(function (root) {
+  'use strict';
+
+  // "0012" -> 12, "138" -> 98, anything that is not a clock time -> null
+  function parseTime(text) {
+    const s = String(text == null ? '' : text).trim();
+    if (!/^\d{1,4}$/.test(s)) return null;
+    const p = s.padStart(4, '0'), h = +p.slice(0, 2), m = +p.slice(2);
+    return h < 24 && m < 60 ? h * 60 + m : null;
+  }
+
+  const clock = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+
+  // Hours are kept in whole hundredths, so the total is exactly the sum of the printed legs.
+  function compute(record) {
+    const legs = record && Array.isArray(record.legs) ? record.legs.map(l => l || {}) : [];
+    const times = [], warnings = [];
+    let total = 0, chain = null, broken = false, prevOff = null; // chain: minutes since the first ON
+    legs.forEach((leg, i) => {
+      const n = i + 1, on = parseTime(leg.on), off = parseTime(leg.off);
+      const warn = text => warnings.push({ leg: n, text });
+      let time = '', gap = 0, length = 0;
+      if (prevOff !== null && on !== null) {
+        gap = (on - prevOff + 1440) % 1440;
+        if (gap > 1080) { warn('Starts before the leg above it ended.'); gap -= 1440; }
+      }
+      if (on === null || off === null) {
+        warn('Engine ON or OFF is missing or not a real time.');
+        broken = true;
+      } else {
+        length = (off - on + 1440) % 1440;
+        if (length === 0) warn('ON and OFF are the same.');
+        else if (length > 360) warn('Longer than 6 hours. Please check.');
+        prevOff = off;
+      }
+      chain = chain === null ? length : chain + gap + length;
+      if (leg.nsd) {
+        time = 'NSD';
+        if (i === legs.length - 1) warn('The last leg cannot be NSD: its time would not be counted.');
+      } else {
+        if (!broken) {
+          const hundredths = Math.round(chain * 100 / 60);
+          total += hundredths;
+          time = (hundredths / 100).toFixed(2);
+        }
+        chain = null;
+        broken = false;
+      }
+      times.push(time);
+    });
+    return { times, total: total / 100, fuel: total * 3, warnings };
+  }
+
+  const api = { parseTime, clock, compute };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.Calc = api;
+})(this);

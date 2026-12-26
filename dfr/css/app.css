@@ -1,0 +1,13 @@
+/* Quick Fuel Check colours; sizes in docs/design/LAYOUT-RULES.md */
+:root{color-scheme:dark;--bg:#0a0e13;--panel:#0d1219;--border:#1a2330;--strong:#2a3744;--text:#dce6f0;--muted:#7d93a8;--accent:#ffb020;--ink:#1a1206}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,sans-serif}
+main{max-width:980px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 32px}
+h1{font-size:17px;margin:0 0 12px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+label{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:8px 0 4px}
+input{width:100%;min-height:44px;background:var(--bg);border:1px solid var(--strong);border-radius:8px;color:var(--accent);font:600 17px ui-monospace,Menlo,monospace;padding:8px}
+input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.main{width:100%;min-height:44px;border:0;border-radius:8px;background:var(--accent);color:var(--ink);font:600 15px system-ui}
+.hint{min-height:20px;margin:8px 0 0;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}

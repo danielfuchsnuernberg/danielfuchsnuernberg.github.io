@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Daily flying record</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main>
+<h1>Daily flying record</h1>
+<section class="card">
+  <label for="form">Your empty company form (PDF, once)</label>
+  <input type="file" id="form" accept="application/pdf">
+  <p class="hint" id="formState" aria-live="polite"></p>
+</section>
+<section class="card">
+  <label for="task">Daily task number</label><input id="task" maxlength="12" autocapitalize="characters">
+  <div class="two">
+    <div><label for="from">From</label><input id="from" maxlength="30"></div>
+    <div><label for="to">To</label><input id="to" maxlength="30"></div>
+    <div><label for="on">Engine ON</label><input id="on" inputmode="numeric" maxlength="5" placeholder="0000"></div>
+    <div><label for="off">Engine OFF</label><input id="off" inputmode="numeric" maxlength="5" placeholder="0000"></div>
+  </div>
+  <p class="hint" id="sum" aria-live="polite"></p>
+</section>
+<button id="send" class="main">Make PDF and share</button>
+<p class="hint" id="msg" aria-live="polite"></p>
+</main>
+<script src="js/calc.js"></script>
+<script src="js/store.js"></script>
+<script src="js/layout.js"></script>
+<script src="vendor/pdf-lib.min.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/share.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
