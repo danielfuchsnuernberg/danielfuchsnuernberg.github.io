@@ -27,7 +27,7 @@
     $('date').value = d.date;
     $('address').value = window.State.addressOf(state, d.client);
     $('address').readOnly = !d.client;
-    $('address').placeholder = d.client ? 'Up to 3 lines' : 'Choose a client';
+    $('address').placeholder = d.client ? 'Street or PO box\nTown\nCountry' : 'Choose a client first';
     ['from', 'to', 'on', 'off'].forEach(k => { $(k).value = leg()[k]; });
     document.querySelectorAll('[data-op]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.op === d.op)));
     notes();
