@@ -94,7 +94,10 @@
       adding = id;
       $(id).value = draft()[id];
       $('addName').value = '';
+      $(id).blur();
       $('add').showModal();
+      // a phone shows its keyboard when the field is tapped, not before (it flashed and left)
+      if (document.body.classList.contains('keys')) $('addName').focus();
       return;
     }
     draft()[id] = $(id).value;

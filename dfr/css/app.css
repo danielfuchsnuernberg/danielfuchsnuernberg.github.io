@@ -4,16 +4,13 @@
 html{scrollbar-gutter:stable;-webkit-text-size-adjust:100%;background:var(--bg)}
 body{margin:0;color:var(--text);font:15px/1.3 -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 [hidden]{display:none !important}
-/* clip, so the circle can run off the edge without the page scrolling sideways */
-main{max-width:980px;margin:0 auto;overflow-x:clip;padding:calc(env(safe-area-inset-top,0px) + 12px) calc(16px + env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 96px) calc(16px + env(safe-area-inset-left,0px))}
+html,body{overscroll-behavior:none}
+main{max-width:980px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) calc(16px + env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 72px) calc(16px + env(safe-area-inset-left,0px))}
 section{max-width:560px;margin:0 auto}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.hero{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;min-height:112px;margin-bottom:8px}
-.disc,.ring{position:absolute;border-radius:50%;pointer-events:none}
-.disc{width:232px;height:232px;right:-64px;top:-96px;background:var(--accent)}
-.ring{width:192px;height:192px;right:32px;top:-48px;border:2px solid var(--accent)}
-h1{position:relative;align-self:flex-end;font-size:30px;line-height:1.2;margin:0 0 16px}
-.task{position:relative;flex:0 1 240px;min-width:0;align-self:flex-end;margin-bottom:16px;border-bottom:2px solid var(--text)}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:12px}
+h1{font-size:30px;line-height:1.2;margin:8px 0 0}
+.task{position:relative;flex:0 1 240px;min-width:0;border-bottom:2px solid var(--text)}
 .task label{display:block;font-size:13px}
 .task input{display:block;width:100%;height:44px;border:0;border-radius:0;background:transparent;color:var(--text);font:700 30px/1.2 -apple-system,system-ui,sans-serif;padding:0;caret-color:var(--text)}
 /* a long number steps down the type scale until all of it can be read */
@@ -22,12 +19,12 @@ h1{position:relative;align-self:flex-end;font-size:30px;line-height:1.2;margin:0
 .task input::placeholder{color:var(--sub);opacity:1;font-weight:400}
 .task:focus-within{border-bottom-color:var(--accent)}
 .task input:focus-visible{outline:0}
-.when{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:96px;min-height:80px;color:var(--ink);border-radius:16px}
-#day{font-size:30px;font-weight:700;line-height:1.2}
-#month{font-size:17px;font-weight:600;white-space:nowrap}
+.when{position:relative;flex:none;border-bottom:2px solid var(--text)}
+.cap{display:block;font-size:13px}
+.shown{display:block;height:44px;line-height:44px;font-size:17px;font-weight:700;white-space:nowrap}
 .when input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;margin:0;padding:0;font-size:17px;cursor:pointer;-webkit-appearance:none;appearance:none}
 .when input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
-.when:focus-within{outline:2px solid var(--ink)}
+.when:focus-within{outline:2px solid var(--text);outline-offset:4px}
 /* with a keyboard the date field shows itself, so typing is not blind */
 body.keys .when input:focus{opacity:1;inset:auto 0 0 auto;width:168px;height:44px;border-radius:8px;background:var(--white);color:var(--text);padding:0 8px;-webkit-appearance:auto;appearance:auto}
 body.keys .when input:focus::-webkit-calendar-picker-indicator{position:static;width:auto;height:auto}
@@ -58,8 +55,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .segment button[aria-pressed=true]{background:var(--accent);box-shadow:none;color:var(--ink)}
 .main{display:block;width:100%;min-height:50px;margin:12px 0 0;border-radius:25px;background:var(--panel);color:var(--on-panel);font-size:17px;font-weight:600}
 section:not(#flight) .main{margin-top:24px}
-section:not(#flight) .hero{margin-bottom:40px}
-.quiet{display:block;min-height:44px;margin:16px auto 0;padding:0 16px;font-size:15px}
+.quiet{display:block;min-height:44px;margin:8px auto 0;padding:0 16px;font-size:15px}
 .danger{color:var(--red)}
 .note{min-height:20px;margin:8px 0 0;padding:0 20px;font-size:13px;color:var(--sub)}
 :focus-visible{outline:2px solid var(--text);outline-offset:-2px}
@@ -73,6 +69,7 @@ nav button[aria-current=page]{color:var(--text);text-decoration:underline;text-d
 dialog{width:min(320px,calc(100vw - 32px));border:0;border-radius:24px;background:var(--white);color:var(--text);padding:16px}
 dialog::backdrop{background:rgba(15,55,72,.6)}
 dialog h2{color:var(--text);font-size:17px;font-weight:600;text-align:center;margin:0 0 12px;padding:0}
+dialog h2:focus{outline:0}
 dialog p{margin:0 0 12px;text-align:center}
 dialog input{width:100%;min-height:44px;border:1px solid var(--edge);border-radius:8px;background:var(--white);color:var(--text);font:inherit;font-size:17px;padding:0 12px}
 .buttons{display:flex;gap:8px;margin-top:12px}

@@ -22,9 +22,8 @@
 <section id="flight" aria-labelledby="h-flight">
   <h1 id="h-flight" class="sr">Flight</h1>
   <div class="hero">
-    <span class="disc" aria-hidden="true"></span><span class="ring" aria-hidden="true"></span>
     <div class="task"><label for="task">Task number</label><input id="task" name="dfr-reference" autocorrect="off" spellcheck="false" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Required"></div>
-    <div class="when"><span id="day" aria-hidden="true"></span><span id="month" aria-hidden="true"></span><input id="date" type="date" min="2020-01-01" max="2099-12-31" aria-label="Date"></div>
+    <div class="when"><span class="cap" aria-hidden="true">Date</span><span class="shown" aria-hidden="true"><span id="day" aria-hidden="true"></span> <span id="month" aria-hidden="true"></span><span id="month"></span></span><input id="date" type="date" min="2020-01-01" max="2099-12-31" aria-label="Date"></div>
   </div>
   <div class="group">
     <div class="row"><label for="client">Client</label><select id="client"></select><svg class="chev" width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></div>
@@ -41,7 +40,7 @@
   <button type="button" class="quiet danger" id="newRecord">Start a new record</button>
 </section>
 <section id="legs" aria-labelledby="h-legs" hidden>
-  <div class="hero"><span class="disc" aria-hidden="true"></span><span class="ring" aria-hidden="true"></span><h1 id="h-legs">Legs</h1></div>
+  <div class="hero"><h1 id="h-legs">Legs</h1></div>
   <h2 class="first">Leg 1</h2>
   <div class="group">
     <div class="row"><label for="from">From</label><input id="from" maxlength="30"></div>
@@ -53,7 +52,7 @@
   <button type="button" class="main" data-go="send">Continue</button>
 </section>
 <section id="send" aria-labelledby="h-send" hidden>
-  <div class="hero"><span class="disc" aria-hidden="true"></span><span class="ring" aria-hidden="true"></span><h1 id="h-send">Send</h1></div>
+  <div class="hero"><h1 id="h-send">Send</h1></div>
   <h2 class="first">Your empty company form</h2>
   <div class="group">
     <div class="row"><label for="form">PDF file</label><input type="file" id="form" accept="application/pdf"></div>
@@ -70,7 +69,7 @@
   <button type="button" data-tab="send"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>Send</button>
 </nav>
 <dialog id="add" aria-labelledby="addTitle">
-  <h2 id="addTitle">Add a name</h2>
+  <h2 id="addTitle" tabindex="-1" autofocus>Add a name</h2>
   <input id="addName" maxlength="60" autocomplete="off" aria-labelledby="addTitle">
   <div class="buttons"><button type="button" id="addCancel">Cancel</button><button type="button" id="addOk">Add</button></div>
 </dialog>
