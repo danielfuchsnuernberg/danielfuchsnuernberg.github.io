@@ -1,4 +1,4 @@
-// Screens. F1 (Flight), F2 (Legs), F3 (fuel) and F4 (Check) are complete; Send is the thin version until F5/F6.
+// Screens: Flight (F1), Legs (F2, F3), Check (F4), Send (F5, F6), Names (F7).
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -7,7 +7,7 @@
   const draft = () => state.draft;
   const PICKS = { client: 'client', aircraft: 'aircraft', pilot: 'pilot', loc: 'place', floc: 'place', sup: 'supplier' };
   const ADD = '__add';
-  let template = null, warned = '', warnedAt = 0, sentAt = -1000, adding = null, confirmed = null;
+  let template = null, warned = '', warnedAt = 0, sentAt = -1000, askedAt = 0, adding = null, confirmed = null;
 
   // shown over the page on every screen, so it cannot be missed and nothing moves
   function save() { $('saveError').hidden = window.Store.save(state); }
@@ -58,6 +58,7 @@
     $('confirmText').textContent = text;
     $('clear').textContent = yes;
     confirmed = then;
+    askedAt = performance.now();
     $('confirm').showModal();
   }
 
@@ -147,6 +148,44 @@
     });
   }
 
+  // Names: every saved name, with Add and Delete. One list per kind.
+  const KINDS = [['client', 'Clients', 'client'], ['aircraft', 'Aircraft', 'aircraft'], ['pilot', 'Pilots', 'pilot'], ['place', 'Places', 'place'], ['supplier', 'Suppliers', 'supplier']];
+  function paintNames() {
+    $('nameLists').replaceChildren(...KINDS.map(([list, title, one]) => {
+      const box = document.createElement('div'), head = el('h2', title), group = document.createElement('div'), add = el('button', 'Add ' + (/^a/.test(one) ? 'an ' : 'a ') + one);
+      head.id = 'h-' + list;
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-labelledby', head.id);
+      group.className = 'group';
+      group.append(...state.lists[list].map(name => {
+        const row = document.createElement('div'), del = el('button', 'Delete');
+        row.className = 'nameRow';
+        del.type = 'button';
+        del.setAttribute('aria-label', 'Delete ' + name);
+        del.addEventListener('click', () => askDelete(list, one, name));
+        row.append(el('span', name), del);
+        return row;
+      }));
+      if (!state.lists[list].length) group.append(el('p', 'No ' + title.toLowerCase() + ' yet'));
+      add.type = 'button';
+      add.className = 'add';
+      add.id = 'add-' + list;
+      add.addEventListener('click', () => askName(list, () => {}));
+      box.append(head, group, add);
+      return box;
+    }));
+  }
+
+  function askDelete(list, one, name) {
+    const used = window.State.usesName(state, list, name);
+    const kept = used ? ' The record you are filling in keeps it' + (list === 'client' ? ' and its address.' : '.') : '';
+    ask('Delete ' + name + '?', 'It leaves your saved ' + (list === 'aircraft' ? 'aircraft' : one + 's') + (list === 'client' && !used ? ', and its address is deleted.' : '.') + kept, 'Delete ' + one, () => {
+      window.State.deleteName(state, list, name);
+      save(); paint();
+      $('add-' + list).focus({ preventScroll: true });
+    });
+  }
+
   function paint() {
     const d = draft();
     Object.entries(PICKS).forEach(([id, list]) => fill($(id), list, d[id]));
@@ -159,6 +198,7 @@
     $('address').placeholder = d.client ? 'Street or PO box\nTown\nCountry' : 'Choose a client first';
     $('email').value = state.email;
     paintLegs();
+    paintNames();
     if (!$('check').hidden) paintCheck();
     document.querySelectorAll('[data-op]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.op === d.op)));
     notes();
@@ -254,6 +294,7 @@
       return askName(PICKS[id], name => { draft()[id] = name; });
     }
     draft()[id] = $(id).value;
+    window.State.prune(state);
     save(); paint();
   }));
   $('address').addEventListener('input', () => {
@@ -264,8 +305,11 @@
     const name = window.State.addName(state, adding.list, $('addName').value);
     if (!name) return;
     adding.set(name);
+    window.State.prune(state);
     $('add').close();
     save(); paint();
+    // the screen was redrawn: a keyboard stays where it was
+    if (!$('names').hidden) $('add-' + adding.list).focus({ preventScroll: true });
   };
   $('addOk').addEventListener('click', addOk);
   $('addName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addOk(); } });
@@ -280,7 +324,10 @@
     save(); paint();
   }));
   $('keep').addEventListener('click', () => $('confirm').close());
-  $('clear').addEventListener('click', () => { $('confirm').close(); confirmed(); });
+  $('clear').addEventListener('click', () => {
+    if (performance.now() - askedAt < 600) return; // the second tap of a double tap has not read the question
+    $('confirm').close(); confirmed();
+  });
 
   $('addLeg').addEventListener('click', () => {
     if (!window.State.addLeg(state)) {

@@ -88,6 +88,10 @@
   <button type="button" class="main" id="make">Make PDF and share</button>
   <p class="note" id="msg" aria-live="polite"></p>
 </section>
+<section id="names" aria-labelledby="h-names" hidden>
+  <div class="hero"><h1 id="h-names">Names</h1></div>
+  <div id="nameLists"></div>
+</section>
 </main>
 <p id="saveError" role="alert" hidden>Not saved on this device. Your entries will be lost if you close the page.</p>
 <nav aria-label="Screens">
@@ -95,6 +99,7 @@
   <button type="button" data-tab="legs"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 000-6H9a3 3 0 010-6h6.5"/></svg>Legs</button>
   <button type="button" data-tab="check"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6.5h8M12 13.5h8M12 20h8"/></svg>Check</button>
   <button type="button" data-tab="send"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg>Send</button>
+  <button type="button" data-tab="names"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.8a3.5 3.5 0 010 6.4M18 14.2a6.5 6.5 0 013.5 5.8"/></svg>Names</button>
 </nav>
 <dialog id="add" aria-labelledby="addTitle">
   <h2 id="addTitle" tabindex="-1" autofocus>Add a name</h2>

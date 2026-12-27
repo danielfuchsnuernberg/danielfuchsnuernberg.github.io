@@ -29,7 +29,8 @@
       state.lists[k] = [...new Set(list.map(v => text(v)).filter(usable))];
     });
     // the company's own supplier is offered from the start (Danny's brief)
-    if (!state.lists.supplier.length) state.lists.supplier.push('MAL');
+    // only until he has a list of his own: a deleted MAL stays deleted
+    if (!(s.lists && Array.isArray(s.lists.supplier))) state.lists.supplier.push('MAL');
     if (s.addr && typeof s.addr === 'object') Object.keys(s.addr).filter(usable).forEach(k => { state.addr[k] = text(s.addr[k], 200); });
     return state;
   }
@@ -44,6 +45,25 @@
     state.lists[list].sort((a, b) => a.localeCompare(b));
     return clean;
   }
+
+  // an address goes with its client, once the record being filled in no longer uses it
+  function prune(state) {
+    Object.keys(state.addr).forEach(k => {
+      if (k !== state.draft.client && !state.lists.client.includes(k)) delete state.addr[k];
+    });
+  }
+
+  // Off the saved list only: the record being filled in keeps what it says.
+  function deleteName(state, list, name) {
+    state.lists[list] = state.lists[list].filter(v => v !== name);
+    prune(state);
+  }
+
+  const usesName = (state, list, name) => {
+    const d = state.draft;
+    if (list === 'place') return d.loc === name || d.floc === name || d.legs.some(l => l.from === name || l.to === name);
+    return d[list === 'supplier' ? 'sup' : list] === name;
+  };
 
   const addressOf = (state, client) => (Object.prototype.hasOwnProperty.call(state.addr, client) ? state.addr[client] : '');
 
@@ -67,7 +87,7 @@
     state.draft = Object.assign(state.draft, { task: '', date: today, dateChosen: false, legs: [leg({})] });
   }
 
-  const api = { normalize, addName, addressOf, newRecord, addLeg, removeLeg };
+  const api = { normalize, addName, deleteName, usesName, prune, addressOf, newRecord, addLeg, removeLeg };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.State = api;
 })(this);

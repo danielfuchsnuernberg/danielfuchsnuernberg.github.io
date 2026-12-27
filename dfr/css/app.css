@@ -1,5 +1,5 @@
 /* Circle and panel, teal and orange. Values in docs/design/LAYOUT-RULES.md */
-:root{color-scheme:light;--bg:#f4f5f6;--text:#12242c;--sub:#4c5a61;--panel:#0f3748;--on-panel:#fff;--panel-sub:#bcd3dc;--line:rgba(255,255,255,.2);--lit:rgba(255,255,255,.1);--accent:#ff8a3d;--ink:#241000;--white:#fff;--edge:#c9ced3;--red:#b3261e}
+:root{color-scheme:light;--bg:#f4f5f6;--text:#12242c;--sub:#4c5a61;--panel:#0f3748;--on-panel:#fff;--panel-sub:#bcd3dc;--line:rgba(255,255,255,.2);--lit:rgba(255,255,255,.1);--accent:#ff8a3d;--ink:#241000;--white:#fff;--edge:#c9ced3;--red:#b3261e;--red-panel:#ffb4ab}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{scrollbar-gutter:stable;-webkit-text-size-adjust:100%;background:var(--bg)}
 body{margin:0;color:var(--text);font:15px/1.3 -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
@@ -92,6 +92,13 @@ li{display:flex;gap:8px;align-items:flex-start;padding:4px 0;color:var(--red);ov
 li span{min-width:0}
 li svg{flex:none;margin-top:2px}
 li.ok{color:var(--text)}
+.nameRow{position:relative;display:flex;align-items:center;gap:12px;min-height:56px;padding:4px 8px 4px 20px}
+.nameRow + .nameRow::before{content:"";position:absolute;left:20px;right:20px;top:0;height:1px;background:var(--line)}
+.nameRow span{flex:1;min-width:0;font-size:17px;font-weight:500;overflow-wrap:anywhere}
+.nameRow button{flex:none;min-height:44px;min-width:72px;border-radius:22px;font-size:15px;color:var(--red-panel)}
+.nameRow button:focus-visible{outline-color:var(--white)}
+#names .group p{margin:0;padding:0 20px;line-height:56px;font-size:15px;color:var(--panel-sub)}
+#names .add{margin-top:8px}
 .add{display:block;width:100%;min-height:44px;margin-top:16px;border-radius:22px;background:var(--white);box-shadow:inset 0 0 0 1px var(--edge);font-size:15px}
 .quiet{display:block;min-height:44px;margin:8px auto 0;padding:0 16px;font-size:15px}
 .danger{color:var(--red)}
@@ -106,7 +113,7 @@ nav button{flex:1;max-width:160px;min-height:56px;display:flex;flex-direction:co
 nav button[aria-current=page]{color:var(--text);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
 dialog{width:min(320px,calc(100vw - 32px));border:0;border-radius:24px;background:var(--white);color:var(--text);padding:16px}
 dialog::backdrop{background:rgba(15,55,72,.6)}
-dialog h2{color:var(--text);font-size:17px;font-weight:600;text-align:center;margin:0 0 12px;padding:0}
+dialog h2{overflow-wrap:anywhere;color:var(--text);font-size:17px;font-weight:600;text-align:center;margin:0 0 12px;padding:0}
 dialog h2:focus{outline:0}
 dialog p{margin:0 0 12px;text-align:center}
 dialog input{width:100%;min-height:44px;border:1px solid var(--edge);border-radius:8px;background:var(--white);color:var(--text);font:inherit;font-size:17px;padding:0 12px}
