@@ -3,9 +3,10 @@
   'use strict';
 
   // "0012" -> 12, "138" -> 98, anything that is not a clock time -> null
+  // one or two digits are a time still being typed, not a time (B20)
   function parseTime(text) {
     const s = String(text == null ? '' : text).trim();
-    if (!/^\d{1,4}$/.test(s)) return null;
+    if (!/^\d{3,4}$/.test(s)) return null;
     const p = s.padStart(4, '0'), h = +p.slice(0, 2), m = +p.slice(2);
     return h < 24 && m < 60 ? h * 60 + m : null;
   }

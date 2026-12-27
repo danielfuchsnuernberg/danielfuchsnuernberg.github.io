@@ -134,7 +134,7 @@
         const busy = document.activeElement === at(card, k) && leg[k].length < 4, m = window.Calc.parseTime(leg[k]);
         typing = typing || busy;
         const hint = card.querySelector('[data-hint=' + k + ']');
-        hint.textContent = m !== null ? window.Calc.clock(m) : leg[k] && !busy ? 'Not a time' : '';
+        hint.textContent = m !== null ? window.Calc.clock(m) : leg[k] && !busy ? (/^\d{1,2}$/.test(leg[k]) ? 'Not finished' : 'Not a time') : '';
         hint.classList.toggle('bad', m === null);
       });
       card.querySelector('output').textContent = result.times[i] || '–';
