@@ -79,6 +79,12 @@
     <div class="row"><label for="form">PDF file</label><input type="file" id="form" accept="application/pdf"></div>
   </div>
   <p class="note" id="formState" aria-live="polite"></p>
+  <h2>Where it goes</h2>
+  <div class="group">
+    <div class="row"><label for="email">Office email address</label><input type="email" id="email" maxlength="254" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="name@company.com"></div>
+  </div>
+  <button type="button" class="add" id="copy">Copy the address</button>
+  <p class="note" id="copyState" aria-live="polite"></p>
   <button type="button" class="main" id="make">Make PDF and share</button>
   <p class="note" id="msg" aria-live="polite"></p>
 </section>

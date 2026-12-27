@@ -7,7 +7,7 @@
   const draft = () => state.draft;
   const PICKS = { client: 'client', aircraft: 'aircraft', pilot: 'pilot', loc: 'place', floc: 'place', sup: 'supplier' };
   const ADD = '__add';
-  let template = null, warned = '', warnedAt = 0, adding = null, confirmed = null;
+  let template = null, warned = '', warnedAt = 0, sentAt = -1000, adding = null, confirmed = null;
 
   // shown over the page on every screen, so it cannot be missed and nothing moves
   function save() { $('saveError').hidden = window.Store.save(state); }
@@ -157,6 +157,7 @@
     $('address').value = window.State.addressOf(state, d.client);
     $('address').readOnly = !d.client;
     $('address').placeholder = d.client ? 'Street or PO box\nTown\nCountry' : 'Choose a client first';
+    $('email').value = state.email;
     paintLegs();
     if (!$('check').hidden) paintCheck();
     document.querySelectorAll('[data-op]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.op === d.op)));
@@ -231,6 +232,7 @@
     });
     window.scrollTo(0, 0);
     $('msg').textContent = ''; warned = ''; // an old message would speak about old entries
+    $('copyState').textContent = '';
     fitTask(); // a hidden field cannot be measured
     if (name === 'check') paintCheck();
   }
@@ -273,6 +275,7 @@
   $('newRecord').addEventListener('click', () => ask('Start a new record?', 'The task number and the legs are cleared, and the date is set to today. Saved names stay.', 'Start new', () => {
     window.State.newRecord(state, today());
     $('msg').textContent = '';
+    $('copyState').textContent = '';
     $('legsFull').textContent = '';
     save(); paint();
   }));
@@ -310,6 +313,16 @@
     }
   });
 
+  $('email').addEventListener('input', () => { state.email = $('email').value.trim(); $('copyState').textContent = ''; save(); });
+  $('copy').addEventListener('click', async () => {
+    const say = text => { $('copyState').textContent = text; };
+    if (!state.email) return say('Type the office address first.');
+    try {
+      await navigator.clipboard.writeText(state.email);
+      say('Copied. Paste it into “To” in Mail.');
+    } catch (e) { say('Could not copy. Select the address above and copy it yourself.'); }
+  });
+
   $('make').addEventListener('click', async () => {
     const say = text => { $('msg').textContent = text; };
     const rec = draft(), address = window.State.addressOf(state, rec.client);
@@ -321,15 +334,24 @@
       const bytes = await window.Pdf.make(template, rec, found.result, address);
       advice.push(...bytes.warnings); // cut or replaced text is told before anything leaves
       const key = JSON.stringify([rec, advice]);
-      if (advice.length && warned !== key) { warned = key; warnedAt = Date.now(); return say(advice.join(' ') + ' Tap again to send anyway.'); }
-      if (advice.length && Date.now() - warnedAt < 1000) return; // a double tap has not read the warning
+      if (advice.length && warned !== key) { warned = key; warnedAt = performance.now(); return say(advice.join(' ') + ' Tap again to send anyway.'); }
+      if (advice.length && performance.now() - warnedAt < 1000) return; // a double tap has not read the warning
+      if (performance.now() - sentAt < 1000) return; // a double tap sends once
+      sentAt = performance.now();
       const how = await window.Share.send(bytes, 'DFR-' + (rec.task.replace(/[^\w-]/g, '') || 'record') + '-' + rec.date + '.pdf');
       say({ shared: 'Handed to the share menu.', saved: 'PDF saved. Attach it to your mail.', cancelled: 'Sharing cancelled.' }[how]);
-    } catch (e) { say('The PDF could not be made or shared. Nothing was sent. (' + e.name + ')'); }
+    } catch (e) {
+      say(e.name === 'InvalidStateError' ? 'The share menu is already open. If you do not see it, reload the page.' : 'The PDF could not be made or shared. Nothing was sent. (' + e.name + ')');
+    }
   });
 
   // another tab saved: take its data, so this tab does not write an old copy over it
-  window.addEventListener('storage', () => { Object.assign(state, window.State.normalize(window.Store.load(), today())); paint(); });
+  window.addEventListener('storage', () => {
+    const before = state.email;
+    Object.assign(state, window.State.normalize(window.Store.load(), today()));
+    if (state.email !== before) $('copyState').textContent = '';
+    paint();
+  });
 
   window.Store.getTemplate().then(async t => {
     // a filled form kept from before must not be written over

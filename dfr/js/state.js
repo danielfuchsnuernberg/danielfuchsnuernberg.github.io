@@ -23,7 +23,7 @@
   // Whatever was stored, the result has the full shape.
   function normalize(saved, today) {
     const s = saved && typeof saved === 'object' ? saved : {};
-    const state = { v: 1, lists: {}, addr: {}, email: text(s.email, 100), draft: record(s.draft, today) };
+    const state = { v: 1, lists: {}, addr: {}, email: text(s.email, 254), draft: record(s.draft, today) };
     LISTS.forEach(k => {
       const list = s.lists && Array.isArray(s.lists[k]) ? s.lists[k] : [];
       state.lists[k] = [...new Set(list.map(v => text(v)).filter(usable))];
