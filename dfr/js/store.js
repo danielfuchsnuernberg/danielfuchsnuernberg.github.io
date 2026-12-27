@@ -21,6 +21,9 @@
       try { const s = JSON.parse(localStorage.getItem(KEY)); return s && typeof s === 'object' ? s : {}; } catch (e) { return {}; }
     },
     save(state) { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; } },
+    // the backup file's text, from what is saved on this device
+    exportBackup: () => JSON.stringify(window.State.backup(window.State.normalize(window.Store.load(), '')), null, 1),
+    importBackup: text => window.State.readBackup(text), // null: not a backup of this page
     saveTemplate: bytes => files('readwrite', s => s.put(bytes, 'template')),
     getTemplate: () => files('readonly', s => s.get('template')),
   };

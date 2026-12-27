@@ -87,7 +87,53 @@
     state.draft = Object.assign(state.draft, { task: '', date: today, dateChosen: false, legs: [leg({})] });
   }
 
-  const api = { normalize, addName, deleteName, usesName, prune, addressOf, newRecord, addLeg, removeLeg };
+  // The backup file: names, the clients' addresses and the office address. Not the record, not the form.
+  function backup(state) {
+    const lists = {}, addr = {};
+    LISTS.forEach(k => { lists[k] = state.lists[k].slice(); });
+    lists.client.forEach(c => { const a = addressOf(state, c); if (a) addr[c] = a; });
+    return { app: 'dfr', v: 1, lists, addr, email: state.email };
+  }
+
+  // The file's contents, or null when it is not a backup of this page.
+  function readBackup(content) {
+    let b;
+    try { b = JSON.parse(content); } catch (e) { return null; }
+    const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    const strings = v => v.every(x => typeof x === 'string');
+    if (!obj(b) || b.app !== 'dfr' || b.v !== 1 || !obj(b.lists) || !obj(b.addr) || typeof b.email !== 'string') return null;
+    if (!LISTS.every(k => Array.isArray(b.lists[k]) && strings(b.lists[k])) || !strings(Object.values(b.addr))) return null;
+    return b;
+  }
+
+  // A copy of the state with the file's names added. What is already here is not changed.
+  function restore(state, file) {
+    const next = JSON.parse(JSON.stringify(state));
+    // a device with no names of its own gets exactly the file's: the offered MAL makes way
+    const empty = LISTS.every(k => next.lists[k].every(n => k === 'supplier' && n === 'MAL')) && !Object.keys(next.addr).length;
+    if (empty) next.lists.supplier = [];
+    const added = {};
+    LISTS.forEach(k => {
+      file.lists[k].forEach(n => addName(next, k, n));
+      added[k] = next.lists[k].filter(n => !state.lists[k].includes(n)).length;
+    });
+    let addresses = 0;
+    const differs = { addresses: 0, email: false };
+    Object.keys(file.addr).forEach(k => {
+      const name = k.replace(/\s+/g, ' ').trim().slice(0, 120).toLowerCase();
+      const client = next.lists.client.find(v => v.toLowerCase() === name), a = text(file.addr[k], 200);
+      if (!client || !a) return;
+      const here = addressOf(next, client);
+      if (!here) { next.addr[client] = a; addresses++; } else if (here !== a) differs.addresses++;
+    });
+    const email = !next.email && !!file.email.trim();
+    if (email) next.email = text(file.email.trim(), 254);
+    else differs.email = !!file.email.trim() && text(file.email.trim(), 254) !== next.email;
+    const dropped = state.lists.supplier.filter(n => !next.lists.supplier.includes(n));
+    return { state: next, added, addresses, email, dropped, differs };
+  }
+
+  const api = { backup, readBackup, restore, normalize, addName, deleteName, usesName, prune, addressOf, newRecord, addLeg, removeLeg };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.State = api;
 })(this);

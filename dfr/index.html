@@ -91,6 +91,13 @@
 <section id="names" aria-labelledby="h-names" hidden>
   <div class="hero"><h1 id="h-names">Names</h1></div>
   <div id="nameLists"></div>
+  <div role="group" aria-labelledby="h-backup">
+    <h2 id="h-backup">Backup</h2>
+    <button type="button" class="add" id="backup">Save backup file</button>
+    <button type="button" class="add" id="restore">Restore from file</button>
+    <input type="file" id="backupFile" accept=".json,application/json" hidden>
+    <p class="note" id="backupState" aria-live="polite"></p>
+  </div>
 </section>
 </main>
 <p id="saveError" role="alert" hidden>Not saved on this device. Your entries will be lost if you close the page.</p>

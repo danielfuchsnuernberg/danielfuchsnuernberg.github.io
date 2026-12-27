@@ -1,4 +1,4 @@
-// Screens: Flight (F1), Legs (F2, F3), Check (F4), Send (F5, F6), Names (F7).
+// Screens: Flight (F1), Legs (F2, F3), Check (F4), Send (F5, F6), Names (F7, F8).
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -7,7 +7,7 @@
   const draft = () => state.draft;
   const PICKS = { client: 'client', aircraft: 'aircraft', pilot: 'pilot', loc: 'place', floc: 'place', sup: 'supplier' };
   const ADD = '__add';
-  let template = null, warned = '', warnedAt = 0, sentAt = -1000, askedAt = 0, adding = null, confirmed = null;
+  let template = null, warned = '', warnedAt = 0, sentAt = -1000, backedAt = -1000, askedAt = 0, adding = null, confirmed = null;
 
   // shown over the page on every screen, so it cannot be missed and nothing moves
   function save() { $('saveError').hidden = window.Store.save(state); }
@@ -53,7 +53,9 @@
     if (document.body.classList.contains('keys')) $('addName').focus();
   }
 
-  function ask(title, text, yes, then) {
+  // the button is red, except where nothing is taken away
+  function ask(title, text, yes, then, safe) {
+    $('clear').classList.toggle('danger', !safe);
     $('confirmTitle').textContent = title;
     $('confirmText').textContent = text;
     $('clear').textContent = yes;
@@ -188,6 +190,7 @@
 
   function paint() {
     const d = draft();
+    $('backupState').textContent = ''; // it spoke about the names as they were
     Object.entries(PICKS).forEach(([id, list]) => fill($(id), list, d[id]));
     $('task').value = d.task;
     fitTask();
@@ -273,6 +276,7 @@
     window.scrollTo(0, 0);
     $('msg').textContent = ''; warned = ''; // an old message would speak about old entries
     $('copyState').textContent = '';
+    $('backupState').textContent = '';
     fitTask(); // a hidden field cannot be measured
     if (name === 'check') paintCheck();
   }
@@ -390,6 +394,65 @@
     } catch (e) {
       say(e.name === 'InvalidStateError' ? 'The share menu is already open. If you do not see it, reload the page.' : 'The PDF could not be made or shared. Nothing was sent. (' + e.name + ')');
     }
+  });
+
+  // Backup (F8): the names and addresses as a file, and back again
+  const backupSay = text => {
+    $('backupState').textContent = text;
+    if (text) $('backupState').scrollIntoView({ block: 'nearest' }); // never left behind the tab bar
+  };
+  $('backup').addEventListener('click', async () => {
+    if (performance.now() - backedAt < 1000) return; // a double tap saves once
+    backedAt = performance.now();
+    backupSay('');
+    save();
+    // if this device cannot save, the file is the one way to keep what is on the screen
+    const text = $('saveError').hidden ? window.Store.exportBackup() : JSON.stringify(window.State.backup(state), null, 1);
+    // a phone or iPad offers "Save to Files" in the share menu; a computer just saves the file
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    const send = share => window.Share.send(text, 'DFR-backup-' + today() + '.json', 'application/json', share);
+    try {
+      // a share menu that refuses the file must not leave him without one
+      const how = await send(touch).catch(e => { if (e.name === 'InvalidStateError') throw e; return send(false); });
+      backupSay({ shared: 'Handed to the share menu. “Save to Files” keeps it.', saved: 'Backup file saved with your downloads.', cancelled: 'Sharing cancelled. No backup made.' }[how]);
+    } catch (e) { backupSay(e.name === 'InvalidStateError' ? 'The share menu is already open. If you do not see it, reload the page.' : 'The backup could not be saved. (' + e.name + ')'); }
+  });
+
+  const count = (n, one, many) => (n ? [n + ' ' + (n > 1 ? many : one)] : []);
+  const summary = p => {
+    const parts = [...count(p.added.client, 'client', 'clients'), ...count(p.added.aircraft, 'aircraft', 'aircraft'), ...count(p.added.pilot, 'pilot', 'pilots'),
+      ...count(p.added.place, 'place', 'places'), ...count(p.added.supplier, 'supplier', 'suppliers'), ...count(p.addresses, 'address', 'addresses'), ...(p.email ? ['the office email'] : [])];
+    return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts.join('');
+  };
+  // what the file has differently is never taken over, but it is said
+  const kept = p => {
+    const parts = [...count(p.differs.addresses, 'address', 'addresses'), ...(p.differs.email ? ['the office email'] : [])];
+    const many = p.differs.addresses + (p.differs.email ? 1 : 0) > 1;
+    return parts.length ? ' In the file, ' + parts.join(' and ') + (many ? ' are' : ' is') + ' different: yours ' + (many ? 'are' : 'is') + ' kept.' : '';
+  };
+  const NOTHING = 'Nothing to add: every name in that file is already on this device.';
+  $('restore').addEventListener('click', () => $('backupFile').click());
+  $('backupFile').addEventListener('change', async () => {
+    const file = $('backupFile').files[0];
+    $('backupFile').value = ''; // the same file can be chosen again
+    if (!file) return;
+    backupSay('');
+    let found = null;
+    try { if (file.size <= 1e6) found = window.Store.importBackup(await file.text()); } catch (e) { /* unreadable: refused below */ }
+    if (!found) return backupSay('That is not a backup from this page. Nothing was changed.');
+    const plan = window.State.restore(state, found), what = summary(plan);
+    if (!what) return backupSay(NOTHING + kept(plan));
+    const rest = plan.dropped.length ? ' MAL is not in the file, so it leaves your suppliers.' : ' Nothing on this device is removed.';
+    ask('Restore from this file?', 'It adds ' + what + '.' + kept(plan) + rest, 'Restore', () => {
+      const now = window.State.restore(state, found);
+      if (!summary(now)) return backupSay(NOTHING + kept(now)); // another tab was quicker
+      if (!window.Store.save(now.state)) return backupSay('Not saved. Nothing was changed.');
+      Object.assign(state, now.state);
+      $('saveError').hidden = true;
+      paint();
+      $('restore').focus({ preventScroll: true });
+      backupSay('Restored: ' + summary(now) + '.');
+    }, true);
   });
 
   // another tab saved: take its data, so this tab does not write an old copy over it
