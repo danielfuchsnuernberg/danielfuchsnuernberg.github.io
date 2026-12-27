@@ -24,6 +24,9 @@
       if (prevOff !== null && on !== null) {
         gap = (on - prevOff + 1440) % 1440;
         if (gap > 1080) { warn('Starts before the leg above it ended.'); gap -= 1440; }
+        // Legs typed in the wrong order (B15). Times are UTC, so a short break across 0000 is normal
+        // (10:00 in PNG); a break of over 12 h inside one day's record is not.
+        else if (gap > 720) warn('Check the order: this leg seems to be earlier than the one above.');
       }
       if (on === null || off === null) {
         warn('Engine ON or OFF is missing or not a real time.');
