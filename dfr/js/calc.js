@@ -17,13 +17,14 @@
     const legs = record && Array.isArray(record.legs) ? record.legs.map(l => l || {}) : [];
     const times = [], warnings = [];
     let total = 0, chain = null, broken = false, prevOff = null; // chain: minutes since the first ON
+    let overlapped = []; // legs of this chain that start before the one above ended
     legs.forEach((leg, i) => {
       const n = i + 1, on = parseTime(leg.on), off = parseTime(leg.off);
       const warn = text => warnings.push({ leg: n, text });
       let time = '', gap = 0, length = 0;
       if (prevOff !== null && on !== null) {
         gap = (on - prevOff + 1440) % 1440;
-        if (gap > 1080) { warn('Starts before the leg above it ended.'); gap -= 1440; }
+        if (gap > 1080) { warn('Starts before the leg above it ended.'); gap -= 1440; overlapped.push(n); }
         // Legs typed in the wrong order (B15). Times are UTC, so a short break across 0000 is normal
         // (10:00 in PNG); a break of over 12 h inside one day's record is not.
         else if (gap > 720) warn('Check the order: this leg seems to be earlier than the one above.');
@@ -42,7 +43,9 @@
         time = 'NSD';
         if (i === legs.length - 1) warn('The last leg cannot be NSD: its time would not be counted.');
       } else {
-        if (!broken) {
+        // overlapping legs can take a chain below zero (B19): no time for it, and it cannot be sent
+        if (!broken && chain < 0) warn('Engine times do not fit: the flight time would be below zero. Check ' + (overlapped.length > 1 ? 'legs ' + overlapped.slice(0, -1).join(', ') + ' and ' : 'leg ') + overlapped[overlapped.length - 1] + '.');
+        else if (!broken) {
           const hundredths = Math.round(chain * 100 / 60);
           total += hundredths;
           time = (hundredths / 100).toFixed(2);
@@ -51,6 +54,7 @@
         }
         chain = null;
         broken = false;
+        overlapped = [];
       }
       times.push(time);
     });

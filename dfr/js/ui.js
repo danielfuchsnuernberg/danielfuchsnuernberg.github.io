@@ -139,7 +139,7 @@
       });
       card.querySelector('output').textContent = result.times[i] || '–';
       // missing times are said at the fields themselves
-      const said = result.warnings.filter(w => w.leg === i + 1 && !w.text.startsWith('Engine')).map(w => w.text);
+      const said = result.warnings.filter(w => w.leg === i + 1 && !w.text.startsWith('Engine ON or OFF')).map(w => w.text);
       // not while this leg's times are being entered, and one reason at a time
       const entering = document.activeElement === at(card, 'on') || document.activeElement === at(card, 'off');
       const why = missingTime(i);
