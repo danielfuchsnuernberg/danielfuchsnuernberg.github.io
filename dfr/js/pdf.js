@@ -15,9 +15,11 @@
   window.Pdf = {
     fuelLines,
     ready: () => !!window.PDFLib,
-    // throws unless the file is the one-page form of the expected size
+    // throws unless the file is the empty one-page form of the expected size.
+    // Every PDF this app has made names pdf-lib as its producer; the company's own export does not.
     async open(template) {
-      const doc = await window.PDFLib.PDFDocument.load(template), L = window.Layout;
+      const doc = await window.PDFLib.PDFDocument.load(template, { updateMetadata: false }), L = window.Layout;
+      if (/^pdf-lib/.test(doc.getProducer() || '')) throw Object.assign(new Error('This form is already filled in.'), { name: 'FilledForm' });
       if (doc.getPageCount() !== 1) throw new Error('The form must be one page.');
       const { width, height } = doc.getPage(0).getSize();
       if (Math.abs(width - L.page[0]) > 1 || Math.abs(height - L.page[1]) > 1) throw new Error('This is not the expected form.');
@@ -29,6 +31,7 @@
       if (!page) {
         const blank = await window.PDFLib.PDFDocument.create();
         blank.addPage(window.Layout.page);
+        blank.setProducer('DFR empty page');
         page = await blank.save();
       }
       return (await this.make(page, record, result, address)).warnings;
@@ -98,6 +101,8 @@
       const n = L.pageNumber;
       page.drawRectangle({ x: n.x, y: n.y, width: n.w, height: n.h, color: rgb(1, 1, 1) });
 
+      doc.setProducer('pdf-lib (DFR record)'); // open() refuses this as an empty form
+      doc.setModificationDate(new Date());
       const bytes = await doc.save();
       bytes.warnings = [...new Set(warnings)];
       return bytes;

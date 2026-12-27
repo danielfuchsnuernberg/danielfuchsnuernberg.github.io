@@ -304,7 +304,10 @@
       template = bytes;
       $('msg').textContent = '';
       showForm();
-    } catch (e) { $('formState').textContent = 'That is not your empty form. ' + (template ? 'The form loaded before is kept.' : 'Choose it as a PDF.'); }
+    } catch (e) {
+      const filled = e.name === 'FilledForm';
+      $('formState').textContent = (filled ? 'That one is already filled in. ' : 'That is not your empty form. ') + (template ? 'The form loaded before is kept.' : filled ? 'Choose your empty form.' : 'Choose it as a PDF.');
+    }
   });
 
   $('make').addEventListener('click', async () => {
@@ -328,6 +331,12 @@
   // another tab saved: take its data, so this tab does not write an old copy over it
   window.addEventListener('storage', () => { Object.assign(state, window.State.normalize(window.Store.load(), today())); paint(); });
 
-  window.Store.getTemplate().then(t => { template = template || t || null; showForm(); }).catch(() => { $('formState').textContent = 'This browser cannot keep the form.'; });
+  window.Store.getTemplate().then(async t => {
+    // a filled form kept from before must not be written over
+    const filled = !!t && await window.Pdf.open(t.slice(0)).then(() => false, e => e.name === 'FilledForm');
+    template = template || (filled ? null : t) || null;
+    showForm();
+    if (filled && !template) $('formState').textContent = 'The form kept on this device is already filled in. Load your empty form.';
+  }).catch(() => { $('formState').textContent = 'This browser cannot keep the form.'; });
   paint();
 })();
