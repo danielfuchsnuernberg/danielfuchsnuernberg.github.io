@@ -471,4 +471,31 @@
     if (filled && !template) $('formState').textContent = 'The form kept on this device is already filled in. Load your empty form.';
   }).catch(() => { $('formState').textContent = 'This browser cannot keep the form.'; });
   paint();
+
+  // F9: sw.js keeps a copy of the page on the device; look for a newer one whenever the page comes back into view
+  const offline = text => { $('offlineState').textContent = text; };
+  const NO_COPY = 'No copy could be saved: it needs internet to open.';
+  const NOT_YET = 'Not saved yet: open it again with internet.';
+  // Safari and the Home Screen app each keep their own copy, so say which one this is about
+  const installed = navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+  const SAVED = installed ? 'Copy saved: it opens without internet.' : 'Copy saved here: opens without internet.';
+  // "Copy saved" only when the page, its stylesheet and every script really are on the device
+  const needed = ['index.html', ...[...document.querySelectorAll('script[src],link[rel=stylesheet]')].map(e => e.src || e.href)];
+  async function lookForCopy(tries) {
+    const found = await Promise.all(needed.map(u => caches.match(new URL(u, location.href))));
+    if (found.every(Boolean)) return offline(SAVED);
+    offline(NOT_YET);
+    if (tries) setTimeout(() => lookForCopy(tries - 1), 3000); // it may be being saved again
+  }
+  if (navigator.serviceWorker) {
+    offline('Saving a copy for use without internet…');
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+      // a first copy that fails must not stay on "Saving"
+      const watch = w => w && w.addEventListener('statechange', () => { if (w.state === 'redundant' && !reg.active) offline(NOT_YET); });
+      watch(reg.installing);
+      reg.addEventListener('updatefound', () => watch(reg.installing));
+    }).catch(() => offline(NO_COPY)); // without it the page still runs, with internet
+    navigator.serviceWorker.ready.then(() => lookForCopy(10));
+  } else offline(NO_COPY);
 })();
