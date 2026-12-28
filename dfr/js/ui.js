@@ -284,7 +284,8 @@
     $('checkTotal').textContent = r.total.toFixed(2);
     $('checkFuel').textContent = r.fuel;
     $('leftOut').textContent = f.leftOut.length ? 'Not in the total: ' + (f.leftOut.length > 1 ? 'legs ' : 'leg ') + f.leftOut.join(', ') + '.' : '';
-    const list = f.block.concat(f.advice);
+    // a line on Check only (Danny): it never holds back sending
+    const list = f.block.concat(f.advice, rec.date === today() ? [] : ['The date is not today.']);
     $('findings').replaceChildren(...list.map(t => finding(t)));
     let cut = [];
     try { cut = await window.Pdf.check(template, rec, r, address); }

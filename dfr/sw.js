@@ -12,7 +12,7 @@ const FILES = {
   'js/share.js': 'O3nrPe44IY8YR2sCN++8ZKjZ/CYuyCnb1mOvuRzc9Co=',
   'js/state.js': 'f4sfZ5ttJGHmXcdO8wCSmBnec60tNOy6g0GdomokLao=',
   'js/store.js': 'z1DD2pfy3/CnIXetRKM+e/soyD/ahfjXb40owmt79S0=',
-  'js/ui.js': 'qhUkTjQHmpgChJ/wxqmVkf+wEzE9eRuv4/oO4ydtJ1A=',
+  'js/ui.js': 'oLpUQalUH5WAXgWxDsDqgSDmLbNwBSJGYLoFoaba3qc=',
   'manifest.webmanifest': 'ZH+rkiRoySh5eVU9Da5XXXH7E7R+YcR5CNMaX+ANVvY=',
   'vendor/pdf-lib.min.js': 'IpSgu4dC2JSK4tSaYMtqNgDAtd6ubeGY5X+zaNG3m6k=',
 };
