@@ -3,7 +3,7 @@
 // FILES is written by `node tests/offline.js --write`: never by hand.
 'use strict';
 const FILES = {
-  'css/app.css': 'h9DmBOXKSklITjnqoJaliBd+xq1spCpavQTplHlNntw=',
+  'css/app.css': '7qm8ia4RHllxj/MDbuzX0s4VdiUkEKSbmm45BX6QaeA=',
   'icons/icon-180.png': 'NL0XhjqPCI01Sp3p5xcUqtEdTW2A6P2sVDKBmflhmDw=',
   'index.html': 'hTHtkrvbjDeK+xCaWUTGcIN+kbwj/z4hjtQSExkLpy0=',
   'js/calc.js': 'TYHrxO/C0GwycINVYdCG6i3OW8ujqLXqhEPTHgdGRO4=',
