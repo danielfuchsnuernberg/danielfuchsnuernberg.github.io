@@ -157,7 +157,7 @@
   const KINDS = [['client', 'Clients', 'client'], ['aircraft', 'Aircraft', 'aircraft'], ['pilot', 'Pilots', 'pilot'], ['place', 'Places', 'place'], ['supplier', 'Suppliers', 'supplier']];
   function paintNames() {
     $('nameLists').replaceChildren(...KINDS.map(([list, title, one]) => {
-      const box = document.createElement('div'), head = el('h2', title), group = document.createElement('div'), add = el('button', 'Add ' + (/^a/.test(one) ? 'an ' : 'a ') + one);
+      const box = document.createElement('div'), head = el('h2', title), group = document.createElement('div'), add = el('button', '+ Add'), top = document.createElement('div');
       head.id = 'h-' + list;
       box.setAttribute('role', 'group');
       box.setAttribute('aria-labelledby', head.id);
@@ -175,8 +175,11 @@
       add.type = 'button';
       add.className = 'add';
       add.id = 'add-' + list;
+      add.setAttribute('aria-label', 'Add ' + (/^a/.test(one) ? 'an ' : 'a ') + one);
       add.addEventListener('click', () => askName(list, () => {}));
-      box.append(head, group, add);
+      top.className = 'listTop';
+      top.append(head, add);
+      box.append(top, group);
       return box;
     }));
   }
