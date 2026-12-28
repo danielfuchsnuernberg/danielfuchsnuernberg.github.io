@@ -3,7 +3,7 @@
 // FILES is written by `node tests/offline.js --write`: never by hand.
 'use strict';
 const FILES = {
-  'css/app.css': 'xp9SI9w9Ppv53nNg8DjZrNg2REWj9l44T0kSW21OFPs=',
+  'css/app.css': 'h9DmBOXKSklITjnqoJaliBd+xq1spCpavQTplHlNntw=',
   'icons/icon-180.png': 'NL0XhjqPCI01Sp3p5xcUqtEdTW2A6P2sVDKBmflhmDw=',
   'index.html': 'hTHtkrvbjDeK+xCaWUTGcIN+kbwj/z4hjtQSExkLpy0=',
   'js/calc.js': 'TYHrxO/C0GwycINVYdCG6i3OW8ujqLXqhEPTHgdGRO4=',
@@ -12,7 +12,7 @@ const FILES = {
   'js/share.js': 'O3nrPe44IY8YR2sCN++8ZKjZ/CYuyCnb1mOvuRzc9Co=',
   'js/state.js': '5CqwM7JQZTl8I29xfkj4ZSlZZswOibiXCF0QzX9aQe4=',
   'js/store.js': 'z1DD2pfy3/CnIXetRKM+e/soyD/ahfjXb40owmt79S0=',
-  'js/ui.js': '8rA0KMOm+1Hw0F0FZ44avYXEHsxJL5zcOvIUHuHzpK4=',
+  'js/ui.js': '42EqVkolioA/QubT0RGxavB47MLXnbAUWuihT+SKWBk=',
   'manifest.webmanifest': 'ZH+rkiRoySh5eVU9Da5XXXH7E7R+YcR5CNMaX+ANVvY=',
   'vendor/pdf-lib.min.js': 'IpSgu4dC2JSK4tSaYMtqNgDAtd6ubeGY5X+zaNG3m6k=',
 };

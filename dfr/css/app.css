@@ -99,16 +99,15 @@ li.ok{color:var(--text)}
 .nameRow button:focus-visible{outline-color:var(--white)}
 #names .group p{margin:0;padding:0 20px;line-height:56px;font-size:15px;color:var(--panel-sub)}
 #names .add{margin-top:8px}
-/* Names (Danny): each title has its own small coloured Add; the saved list is a quiet white card */
-.listTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 8px}
-#nameLists h2{margin:0;font-size:17px;font-weight:600;color:var(--text)}
-#nameLists .group{border-radius:20px;background:var(--white);color:var(--text);box-shadow:inset 0 0 0 1px var(--edge)}
-#nameLists .nameRow{min-height:48px}
+/* Names (Danny): one white card per list, its title, names and coloured Add inside */
+#nameLists>[role=group]{margin-top:16px;border-radius:24px;background:var(--white);box-shadow:inset 0 0 0 1px var(--edge);padding:1px 0 8px}
+#nameLists h2{margin:12px 0 0;font-size:17px;font-weight:600;color:var(--text)}
+#nameLists .group{background:transparent;color:var(--text);box-shadow:none}
 #nameLists .nameRow + .nameRow::before{background:var(--edge)}
 #nameLists .nameRow button{color:var(--red)}
 #nameLists .nameRow button:focus-visible{outline-color:var(--text)}
-#nameLists .group p{color:var(--sub);line-height:48px}
-#nameLists .add{flex:none;width:auto;margin:0;padding:0 20px;border-radius:22px;background:var(--panel);color:var(--on-panel);box-shadow:none;font-weight:600}
+#nameLists .group p{color:var(--sub)}
+#nameLists .add{width:calc(100% - 16px);margin:4px 8px 0;border-radius:22px;background:var(--panel);color:var(--on-panel);box-shadow:none;font-size:17px;font-weight:600}
 #nameLists .add:focus-visible{outline-offset:2px}
 .add{display:block;width:100%;min-height:44px;margin-top:16px;border-radius:22px;background:var(--white);box-shadow:inset 0 0 0 1px var(--edge);font-size:15px}
 .quiet{display:block;min-height:44px;margin:8px auto 0;padding:0 16px;font-size:15px}
