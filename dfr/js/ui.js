@@ -224,7 +224,6 @@
     $('address').value = window.State.addressOf(state, d.client);
     $('address').readOnly = !d.client;
     $('address').placeholder = d.client ? 'Street or PO box\nTown\nCountry' : 'Choose a client first';
-    $('email').value = state.email;
     paintLegs();
     paintNames();
     if (!$('check').hidden) paintCheck();
@@ -300,7 +299,6 @@
     const put = (field, value) => { field.value = ''; field.value = value; };
     put($('task'), draft().task);
     put($('address'), window.State.addressOf(state, draft().client));
-    put($('email'), state.email);
     draft().legs.forEach((leg, i) => ['on', 'off', 'pob', 'cls'].forEach(k => put(at($('legList').children[i], k), leg[k])));
   }
 
@@ -312,7 +310,6 @@
     });
     window.scrollTo(0, 0);
     $('msg').textContent = ''; warned = ''; // an old message would speak about old entries
-    $('copyState').textContent = '';
     $('backupState').textContent = '';
     $('deleteState').textContent = '';
     fitTask(); // a hidden field cannot be measured
@@ -381,7 +378,6 @@
   $('newRecord').addEventListener('click', () => ask('Start a new record?', 'The task number and the legs are cleared, and the date is set to today. Saved names stay.', 'Start new', () => {
     window.State.newRecord(state, today());
     $('msg').textContent = '';
-    $('copyState').textContent = '';
     $('legsFull').textContent = '';
     save(); paint();
   }));
@@ -434,18 +430,8 @@
     }
   });
 
-  $('email').addEventListener('input', () => { state.email = $('email').value.trim(); $('copyState').textContent = ''; save(); });
   // an answer is never left behind the tab bar: an unread warning must not be sent past
   const tell = (id, text) => { $(id).textContent = text; if (text) $(id).scrollIntoView({ block: 'nearest' }); };
-  $('copy').addEventListener('click', async () => {
-    const say = text => tell('copyState', text);
-    if (!state.email) return say('Type the office address first.');
-    try {
-      await navigator.clipboard.writeText(state.email);
-      say('Copied. Paste it into “To” in Mail.');
-    } catch (e) { say('Could not copy. Select the address above and copy it yourself.'); }
-  });
-
   $('make').addEventListener('click', async () => {
     const say = text => tell('msg', text);
     const rec = draft(), address = window.State.addressOf(state, rec.client);
@@ -486,7 +472,7 @@
     try {
       // a share menu that refuses the file must not leave him without one
       const how = await send(touch).catch(e => { if (e.name === 'InvalidStateError') throw e; return send(false); });
-      const b = window.State.backup(state), bare = !b.email && !Object.values(b.lists).some(l => l.some(n => n !== 'MAL'));
+      const b = window.State.backup(state), bare = !Object.values(b.lists).some(l => l.some(n => n !== 'MAL'));
       backupSay({ shared: 'Handed to the share menu. “Save to Files” keeps it.', saved: 'Backup file saved with your downloads.', cancelled: 'Sharing cancelled. No backup made.' }[how] + (bare && how !== 'cancelled' ? ' It holds no names of yours yet.' : ''));
     } catch (e) { backupSay(e.name === 'InvalidStateError' ? 'The share menu is already open. If you do not see it, reload the page.' : 'The backup could not be saved. (' + e.name + ')'); }
   });
@@ -494,15 +480,13 @@
   const count = (n, one, many) => (n ? [n + ' ' + (n > 1 ? many : one)] : []);
   const summary = p => {
     const parts = [...count(p.added.client, 'client', 'clients'), ...count(p.added.aircraft, 'aircraft', 'aircraft'), ...count(p.added.pilot, 'pilot', 'pilots'),
-      ...count(p.added.place, 'place', 'places'), ...count(p.added.supplier, 'supplier', 'suppliers'), ...count(p.addresses, 'address', 'addresses'), ...(p.email ? ['the office email ' + p.state.email] : [])];
+      ...count(p.added.place, 'place', 'places'), ...count(p.added.supplier, 'supplier', 'suppliers'), ...count(p.addresses, 'address', 'addresses')];
     return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts.join('');
   };
   // what the file has differently is never taken over, but it is said
   const kept = p => {
-    const parts = [...count(p.differs.addresses, 'address', 'addresses'), ...(p.differs.email ? ['the office email'] : [])];
-    const many = p.differs.addresses + (p.differs.email ? 1 : 0) > 1;
-    const bad = p.differs.badEmail ? ' The office email in the file is not one single address: type it on Send.' : '';
-    return (parts.length ? ' In the file, ' + parts.join(' and ') + (many ? ' are' : ' is') + ' different: yours ' + (many ? 'are' : 'is') + ' kept.' : '') + bad;
+    const n = p.differs.addresses;
+    return n ? ' In the file, ' + count(n, 'address', 'addresses')[0] + (n > 1 ? ' are different: yours are' : ' is different: yours is') + ' kept.' : '';
   };
   const NOTHING = 'Nothing to add: every name in that file is already on this device.';
   $('restore').addEventListener('click', () => $('backupFile').click());
@@ -534,10 +518,10 @@
   // a message could still quote a name
   const forgetMessages = () => {
     warned = '';
-    ['msg', 'copyState', 'legsFull', 'backupState'].forEach(id => { $(id).textContent = ''; });
+    ['msg', 'legsFull', 'backupState'].forEach(id => { $(id).textContent = ''; });
     $('addName').value = '';
   };
-  $('deleteAll').addEventListener('click', () => ask('Delete all data?', 'Your names and addresses, the office email, the record you are filling in and your empty form are removed from this page. This cannot be undone. Saved PDFs and backup files stay, and so does the offline copy of the page, which holds none of your data. Safari and the Home Screen app keep their own data: delete in both.', 'Delete all data', async () => {
+  $('deleteAll').addEventListener('click', () => ask('Delete all data?', 'Your names and addresses, the record you are filling in and your empty form are removed from this page. This cannot be undone. Saved PDFs and backup files stay, and so does the offline copy of the page, which holds none of your data. Safari and the Home Screen app keep their own data: delete in both.', 'Delete all data', async () => {
     deletions++; // whatever is still loading is dropped
     const done = await window.Store.clear();
     if (done.names) {
@@ -577,9 +561,7 @@
     if (e.key === 'dfr.v1' && e.newValue === null) { forgetForm(); forgetMessages(); } // deleted there
     // a question asked about the old record must not be answered on the new one
     ['add', 'confirm'].forEach(id => $(id).close());
-    const before = state.email;
     Object.assign(state, window.State.normalize(window.Store.load(), today()));
-    if (state.email !== before) $('copyState').textContent = '';
     paint();
   });
 

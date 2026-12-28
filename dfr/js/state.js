@@ -24,7 +24,7 @@
   // Whatever was stored, the result has the full shape.
   function normalize(saved, today) {
     const s = saved && typeof saved === 'object' ? saved : {};
-    const state = { v: 1, lists: {}, addr: {}, email: text(s.email, 254), draft: record(s.draft, today) };
+    const state = { v: 1, lists: {}, addr: {}, draft: record(s.draft, today) };
     LISTS.forEach(k => {
       const list = s.lists && Array.isArray(s.lists[k]) ? s.lists[k] : [];
       state.lists[k] = [...new Set(list.map(v => text(v)).filter(usable))];
@@ -88,12 +88,12 @@
     state.draft = Object.assign(state.draft, { task: '', date: today, dateChosen: false, legs: [leg({})] });
   }
 
-  // The backup file: names, the clients' addresses and the office address. Not the record, not the form.
+  // The backup file: names and the clients' addresses. Not the record, not the form.
   function backup(state) {
     const lists = {}, addr = {};
     LISTS.forEach(k => { lists[k] = state.lists[k].slice(); });
     lists.client.forEach(c => { const a = addressOf(state, c); if (a) addr[c] = a; });
-    return { app: 'dfr', v: 1, lists, addr, email: state.email };
+    return { app: 'dfr', v: 1, lists, addr, email: '' }; // no longer kept; older versions of the page expect it
   }
 
   // The file's contents, or null when it is not a backup of this page.
@@ -121,7 +121,7 @@
       added[k] = next.lists[k].filter(n => !state.lists[k].includes(n)).length;
     });
     let addresses = 0;
-    const differs = { addresses: 0, email: false };
+    const differs = { addresses: 0 };
     Object.keys(file.addr).forEach(k => {
       const name = k.replace(/\s+/g, ' ').trim().slice(0, 120).toLowerCase();
       const client = next.lists.client.find(v => v.toLowerCase() === name), a = text(file.addr[k], 200);
@@ -129,14 +129,8 @@
       const here = addressOf(next, client);
       if (!here) { next.addr[client] = a; addresses++; } else if (here !== a) differs.addresses++;
     });
-    // one address only: a second one could hide past the end of the field
-    const mail = file.email.trim(), one = mail.length <= 254 && /^[^\s,;<>]+@[^\s,;<>]+$/.test(mail);
-    const email = !next.email && one;
-    if (email) next.email = mail;
-    else differs.email = one && mail !== next.email;
-    if (!one && mail && mail !== next.email) differs.badEmail = true;
     const dropped = state.lists.supplier.filter(n => !next.lists.supplier.includes(n));
-    return { state: next, added, addresses, email, dropped, differs };
+    return { state: next, added, addresses, dropped, differs };
   }
 
   const api = { backup, readBackup, restore, normalize, addName, deleteName, usesName, prune, addressOf, newRecord, addLeg, removeLeg };
