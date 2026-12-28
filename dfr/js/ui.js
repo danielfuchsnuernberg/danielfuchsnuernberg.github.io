@@ -7,7 +7,7 @@
   const draft = () => state.draft;
   const PICKS = { client: 'client', aircraft: 'aircraft', pilot: 'pilot', loc: 'place', floc: 'place', sup: 'supplier' };
   const ADD = '__add';
-  let template = null, warned = '', warnedAt = 0, sentAt = -1000, backedAt = -1000, askedAt = 0, adding = null, confirmed = null;
+  let template = null, deletions = 0, warned = '', warnedAt = 0, sentAt = -1000, backedAt = -1000, previewRun = 0, previewUrl = '', askedAt = 0, adding = null, confirmed = null;
 
   // shown over the page on every screen, so it cannot be missed and nothing moves
   function save() { $('saveError').hidden = window.Store.save(state); }
@@ -33,6 +33,8 @@
   const keys = on => document.body.classList.toggle('keys', on);
   document.addEventListener('keydown', e => { if (e.key === 'Tab' || (e.target.id === 'date' && /^(\d|Arrow)/.test(e.key))) keys(true); });
   document.addEventListener('pointerdown', () => keys(false));
+  // a held Enter key must not press a button again and again, past a warning not yet read
+  document.addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter' && e.target.closest('button')) e.preventDefault(); });
 
   // an empty value reads differently from a filled one
   const mark = () => [...['task', ...Object.keys(PICKS)].map($), ...$('legList').querySelectorAll('select')].forEach(e => e.classList.toggle('empty', !e.value));
@@ -91,7 +93,7 @@
     ['on', 'off', 'pob', 'cls'].forEach(k => {
       const f = at(card, k);
       f.addEventListener('input', () => {
-        if (k !== 'cls') f.value = f.value.replace(/(\d:\d\d):\d\d/, '$1').replace(/\D/g, '').slice(0, k === 'pob' ? 2 : 4);
+        if (k !== 'cls') f.value = f.value.replace(/(\d:\d\d):\d*/, '$1').replace(/\D/g, '').slice(0, k === 'pob' ? 2 : 4);
         leg()[k] = f.value;
         save(); notes();
       });
@@ -142,7 +144,8 @@
       });
       card.querySelector('output').textContent = result.times[i] || '–';
       // missing times are said at the fields themselves
-      const said = result.warnings.filter(w => w.leg === i + 1 && !w.text.startsWith('Engine ON or OFF')).map(w => w.text);
+      // NSD on the last leg only means the next one is still to come
+      const said = result.warnings.filter(w => w.leg === i + 1 && !w.text.startsWith('Engine ON or OFF')).map(w => (w.text.startsWith('The last leg cannot be NSD') && i < 12 ? 'Now add the next leg.' : w.text));
       // not while this leg's times are being entered, and one reason at a time
       const entering = document.activeElement === at(card, 'on') || document.activeElement === at(card, 'off');
       const why = missingTime(i);
@@ -188,9 +191,31 @@
     });
   }
 
+  // the preview is the very PDF that would be sent. Safari can show one as a picture.
+  async function paintPreview() {
+    const run = ++previewRun, img = $('preview');
+    const say = text => { img.hidden = true; $('previewState').textContent = text; $('previewState').hidden = false; };
+    img.onload = img.onerror = null;
+    img.removeAttribute('src');
+    URL.revokeObjectURL(previewUrl);
+    if (!template) return say('Load your empty form to see it filled in.');
+    say('Making the PDF…');
+    if ($('send').hidden) return;
+    const rec = draft(), address = window.State.addressOf(state, rec.client);
+    let bytes;
+    try { bytes = await window.Pdf.make(template, rec, window.Calc.compute(rec), address); }
+    catch (e) { if (run === previewRun) say('The preview could not be made. (' + e.name + ')'); return; }
+    if (run !== previewRun) return; // the record changed meanwhile
+    previewUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    img.onload = () => { img.hidden = false; $('previewState').hidden = true; };
+    img.onerror = () => say('This browser cannot show it here (Safari can). You can still make and send it.');
+    img.src = previewUrl;
+  }
+
   function paint() {
     const d = draft();
     $('backupState').textContent = ''; // it spoke about the names as they were
+    $('deleteState').textContent = '';
     Object.entries(PICKS).forEach(([id, list]) => fill($(id), list, d[id]));
     $('task').value = d.task;
     fitTask();
@@ -203,6 +228,7 @@
     paintLegs();
     paintNames();
     if (!$('check').hidden) paintCheck();
+    paintPreview();
     document.querySelectorAll('[data-op]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.op === d.op)));
     notes();
   }
@@ -268,7 +294,17 @@
     if (!list.length && !cut.length) $('findings').appendChild(finding('Nothing looks wrong.', true));
   }
 
+  // Safari's Undo can empty a field on a hidden screen without telling: put back what is saved
+  function refill() {
+    const put = (field, value) => { field.value = ''; field.value = value; };
+    put($('task'), draft().task);
+    put($('address'), window.State.addressOf(state, draft().client));
+    put($('email'), state.email);
+    draft().legs.forEach((leg, i) => ['on', 'off', 'pob', 'cls'].forEach(k => put(at($('legList').children[i], k), leg[k])));
+  }
+
   function show(name) {
+    if ($('saveError').hidden) refill();
     document.querySelectorAll('main section').forEach(s => { s.hidden = s.id !== name; });
     document.querySelectorAll('nav button').forEach(b => {
       if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -277,20 +313,41 @@
     $('msg').textContent = ''; warned = ''; // an old message would speak about old entries
     $('copyState').textContent = '';
     $('backupState').textContent = '';
+    $('deleteState').textContent = '';
     fitTask(); // a hidden field cannot be measured
     if (name === 'check') paintCheck();
+    if (name === 'send') paintPreview();
   }
 
   $('task').addEventListener('input', () => { draft().task = $('task').value.trim(); fitTask(); mark(); save(); });
   // while the date is half typed the field is empty: keep the old date until it is complete
-  $('date').addEventListener('change', () => {
+  const takeDate = () => {
+    // Safari keeps a two-digit year as 0026: read 0021 to 0029 as 2021 on (0020 is a half-typed year)
+    const value = $('date').value.replace(/^00(2[1-9])-/, '20$1-');
     // while the year is being typed it passes through 0002, 0020, 0202
-    if (!$('date').value || !$('date').validity.valid) return;
-    draft().date = $('date').value; draft().dateChosen = true; save(); showDate();
-  });
+    if (!/^20[2-9]\d-/.test(value)) return false;
+    draft().date = value; draft().dateChosen = true; save(); showDate();
+    $('dateError').hidden = true;
+    return true;
+  };
+  let dateErrorTimer = 0;
+  // a date that was typed and not taken is said, over any screen
+  const refuseDate = () => {
+    const [y, m, day] = draft().date.split('-');
+    $('dateError').textContent = 'Date not taken. It is still ' + Number(day) + ' ' + MONTHS[m - 1] + ' ' + y + '.';
+    $('dateError').hidden = false;
+    clearTimeout(dateErrorTimer);
+    dateErrorTimer = setTimeout(() => { $('dateError').hidden = true; }, 6000);
+  };
+  $('date').addEventListener('change', takeDate);
   // a desktop browser opens its calendar only from the small icon, which is hidden here
   $('date').addEventListener('click', () => { try { $('date').showPicker(); } catch (e) { /* the phone opens it by itself */ } });
-  $('date').addEventListener('blur', () => { $('date').value = draft().date; });
+  // Safari says blur before change: take a typed date first, then put the field back
+  $('date').addEventListener('blur', () => {
+    const typed = $('date').value;
+    if (typed ? typed !== draft().date && !takeDate() : $('date').validity.badInput) refuseDate();
+    $('date').value = draft().date;
+  });
   Object.keys(PICKS).forEach(id => $(id).addEventListener('change', () => {
     if ($(id).value === ADD) {
       $(id).value = draft()[id];
@@ -333,40 +390,54 @@
     $('confirm').close(); confirmed();
   });
 
-  $('addLeg').addEventListener('click', () => {
+  $('addLeg').addEventListener('click', e => {
+    if (e.detail > 1) return; // the second tap of a double tap adds no second leg
     if (!window.State.addLeg(state)) {
       $('legsFull').textContent = 'The form has 13 rows. For more legs, make a second record.';
+      $('legsFull').scrollIntoView({ block: 'nearest' });
       return;
     }
     save(); paint();
     $('legList').lastElementChild.scrollIntoView({ block: 'start' });
   });
 
+  // an opened note must not stay hidden behind the tab bar
+  document.querySelectorAll('.how').forEach(how => how.addEventListener('toggle', () => { if (how.open) how.scrollIntoView({ block: 'nearest' }); }));
+
   document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
 
-  const showForm = () => { $('formState').textContent = template ? 'Form loaded on this device.' : 'No form loaded yet.'; };
+  const showForm = () => { $('formLabel').textContent = template ? 'Replace the form' : 'PDF file'; $('formState').textContent = template ? 'Form loaded on this device.' : 'No form loaded yet.'; paintPreview(); };
   $('form').addEventListener('change', async () => {
     const file = $('form').files[0];
+    $('form').value = ''; // the same file, changed, can be chosen again
     if (!file) return;
+    const before = deletions;
     try {
       if (file.size > 5e6) throw new Error('too big');
       const bytes = await file.arrayBuffer();
       if (new TextDecoder().decode(bytes.slice(0, 5)) !== '%PDF-') throw new Error('not a PDF');
       await window.Pdf.open(bytes.slice(0)); // a wrong file must not replace the good one
-      await window.Store.saveTemplate(bytes);
+      if (before !== deletions) return; // everything was deleted while the file was read
+      let stored = true;
+      try { await window.Store.saveTemplate(bytes); } catch (e) { stored = false; }
+      if (before !== deletions) return stored ? window.Store.removeTemplate() : undefined; // deleted during the write
       template = bytes;
-      $('msg').textContent = '';
+      $('msg').textContent = ''; warned = '';
       showForm();
+      if (!stored) $('formState').textContent = 'Form loaded for now. This device could not keep it: load it again next time.';
     } catch (e) {
       const filled = e.name === 'FilledForm';
-      $('formState').textContent = (filled ? 'That one is already filled in. ' : 'That is not your empty form. ') + (template ? 'The form loaded before is kept.' : filled ? 'Choose your empty form.' : 'Choose it as a PDF.');
+      const why = filled ? 'That one is already filled in. ' : /encrypt/i.test(e.message) ? 'That PDF has a password. ' : 'That is not your empty form. ';
+      $('formState').textContent = why + (template ? 'The form loaded before is kept.' : filled ? 'Choose your empty form.' : 'Choose your empty form as a PDF.');
     }
   });
 
   $('email').addEventListener('input', () => { state.email = $('email').value.trim(); $('copyState').textContent = ''; save(); });
+  // an answer is never left behind the tab bar: an unread warning must not be sent past
+  const tell = (id, text) => { $(id).textContent = text; if (text) $(id).scrollIntoView({ block: 'nearest' }); };
   $('copy').addEventListener('click', async () => {
-    const say = text => { $('copyState').textContent = text; };
+    const say = text => tell('copyState', text);
     if (!state.email) return say('Type the office address first.');
     try {
       await navigator.clipboard.writeText(state.email);
@@ -375,7 +446,7 @@
   });
 
   $('make').addEventListener('click', async () => {
-    const say = text => { $('msg').textContent = text; };
+    const say = text => tell('msg', text);
     const rec = draft(), address = window.State.addressOf(state, rec.client);
     const found = window.Calc.findings(rec, address), advice = found.advice.slice();
     if (!template) return say('Load your empty form first.');
@@ -414,21 +485,23 @@
     try {
       // a share menu that refuses the file must not leave him without one
       const how = await send(touch).catch(e => { if (e.name === 'InvalidStateError') throw e; return send(false); });
-      backupSay({ shared: 'Handed to the share menu. “Save to Files” keeps it.', saved: 'Backup file saved with your downloads.', cancelled: 'Sharing cancelled. No backup made.' }[how]);
+      const b = window.State.backup(state), bare = !b.email && !Object.values(b.lists).some(l => l.some(n => n !== 'MAL'));
+      backupSay({ shared: 'Handed to the share menu. “Save to Files” keeps it.', saved: 'Backup file saved with your downloads.', cancelled: 'Sharing cancelled. No backup made.' }[how] + (bare && how !== 'cancelled' ? ' It holds no names of yours yet.' : ''));
     } catch (e) { backupSay(e.name === 'InvalidStateError' ? 'The share menu is already open. If you do not see it, reload the page.' : 'The backup could not be saved. (' + e.name + ')'); }
   });
 
   const count = (n, one, many) => (n ? [n + ' ' + (n > 1 ? many : one)] : []);
   const summary = p => {
     const parts = [...count(p.added.client, 'client', 'clients'), ...count(p.added.aircraft, 'aircraft', 'aircraft'), ...count(p.added.pilot, 'pilot', 'pilots'),
-      ...count(p.added.place, 'place', 'places'), ...count(p.added.supplier, 'supplier', 'suppliers'), ...count(p.addresses, 'address', 'addresses'), ...(p.email ? ['the office email'] : [])];
+      ...count(p.added.place, 'place', 'places'), ...count(p.added.supplier, 'supplier', 'suppliers'), ...count(p.addresses, 'address', 'addresses'), ...(p.email ? ['the office email ' + p.state.email] : [])];
     return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts.join('');
   };
   // what the file has differently is never taken over, but it is said
   const kept = p => {
     const parts = [...count(p.differs.addresses, 'address', 'addresses'), ...(p.differs.email ? ['the office email'] : [])];
     const many = p.differs.addresses + (p.differs.email ? 1 : 0) > 1;
-    return parts.length ? ' In the file, ' + parts.join(' and ') + (many ? ' are' : ' is') + ' different: yours ' + (many ? 'are' : 'is') + ' kept.' : '';
+    const bad = p.differs.badEmail ? ' The office email in the file is not one single address: type it on Send.' : '';
+    return (parts.length ? ' In the file, ' + parts.join(' and ') + (many ? ' are' : ' is') + ' different: yours ' + (many ? 'are' : 'is') + ' kept.' : '') + bad;
   };
   const NOTHING = 'Nothing to add: every name in that file is already on this device.';
   $('restore').addEventListener('click', () => $('backupFile').click());
@@ -455,20 +528,68 @@
     }, true);
   });
 
+  // Delete all data (security gate 19)
+  const forgetForm = () => { deletions++; template = null; $('form').value = ''; showForm(); };
+  // a message could still quote a name
+  const forgetMessages = () => {
+    warned = '';
+    ['msg', 'copyState', 'legsFull', 'backupState'].forEach(id => { $(id).textContent = ''; });
+    $('addName').value = '';
+  };
+  $('deleteAll').addEventListener('click', () => ask('Delete all data?', 'Your names and addresses, the office email, the record you are filling in and your empty form are removed from this page. This cannot be undone. Saved PDFs and backup files stay, and so does the offline copy of the page, which holds none of your data. Safari and the Home Screen app keep their own data: delete in both.', 'Delete all data', async () => {
+    deletions++; // whatever is still loading is dropped
+    const done = await window.Store.clear();
+    if (done.names) {
+      Object.assign(state, window.State.normalize(null, today()));
+      $('saveError').hidden = true;
+      forgetMessages();
+    }
+    if (done.form) forgetForm();
+    paint();
+    $('deleteAll').focus({ preventScroll: true });
+    $('deleteState').textContent = done.names && done.form ? 'Deleted: this page holds none of your data here.'
+      : done.names ? 'Deleted, except the empty form. Reload the page and try again.'
+        : done.form ? 'Only the empty form is deleted. Your names and record are still here.' : 'Nothing could be deleted.';
+    $('deleteState').scrollIntoView({ block: 'nearest' });
+  }));
+
+  // left open overnight: a record not yet started takes the new day (as it would on opening)
+  const newDay = () => {
+    const d = draft();
+    if (document.hidden || d.task || d.dateChosen || d.date === today() || d.legs.some(l => l.on || l.off)) return;
+    d.date = today();
+    paint();
+  };
+  document.addEventListener('visibilitychange', newDay);
+  // Back can bring an old page back, or put old text into the fields: show what is saved, never that
+  window.addEventListener('pageshow', e => {
+    if (e.persisted && $('saveError').hidden) return location.reload(); // unsaved entries are not thrown away
+    paint();
+    newDay();
+    if (e.persisted) setTimeout(paint, 100); // Safari empties some fields just after this
+  });
+
   // another tab saved: take its data, so this tab does not write an old copy over it
-  window.addEventListener('storage', () => {
+  window.addEventListener('storage', e => {
+    // other apps on this web address are none of our business: reloading would drop unsaved entries
+    if (e.key && e.key !== 'dfr.v1') return;
+    if (e.key === 'dfr.v1' && e.newValue === null) { forgetForm(); forgetMessages(); } // deleted there
+    // a question asked about the old record must not be answered on the new one
+    ['add', 'confirm'].forEach(id => $(id).close());
     const before = state.email;
     Object.assign(state, window.State.normalize(window.Store.load(), today()));
     if (state.email !== before) $('copyState').textContent = '';
     paint();
   });
 
+  const opened = deletions;
   window.Store.getTemplate().then(async t => {
-    // a filled form kept from before must not be written over
-    const filled = !!t && await window.Pdf.open(t.slice(0)).then(() => false, e => e.name === 'FilledForm');
-    template = template || (filled ? null : t) || null;
+    // a filled form kept from before must not be written over, a damaged one is no form
+    const bad = t ? await window.Pdf.open(t.slice(0)).then(() => '', e => (e.name === 'FilledForm' ? 'is already filled in' : 'cannot be read')) : '';
+    if (opened !== deletions) return;
+    template = template || (bad ? null : t) || null;
     showForm();
-    if (filled && !template) $('formState').textContent = 'The form kept on this device is already filled in. Load your empty form.';
+    if (bad && !template) $('formState').textContent = 'The form kept on this device ' + bad + '. Load your empty form.';
   }).catch(() => { $('formState').textContent = 'This browser cannot keep the form.'; });
   paint();
 
@@ -490,7 +611,11 @@
   if (navigator.serviceWorker) {
     offline('Saving a copy for use without internet…');
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) return;
+        reg.update().catch(() => {});
+        if (reg.active) lookForCopy(0); // the device may have cleared it meanwhile
+      });
       // a first copy that fails must not stay on "Saving"
       const watch = w => w && w.addEventListener('statechange', () => { if (w.state === 'redundant' && !reg.active) offline(NOT_YET); });
       watch(reg.installing);

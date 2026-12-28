@@ -38,6 +38,7 @@
   </div>
   <button type="button" class="main" data-go="legs">Continue to legs</button>
   <button type="button" class="quiet danger" id="newRecord">Start a new record</button>
+  <details class="how"><summary>How to use<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></summary><ol><li>Type the task number. Tap the date to change it.</li><li>Choose the client. Type the address once: after that it fills in by itself.</li><li>Not in a list? Choose “Add new…”.</li><li>Tap Passengers or Cargo.</li></ol></details>
 </section>
 <section id="legs" aria-labelledby="h-legs" hidden>
   <div class="hero"><h1 id="h-legs">Legs</h1></div>
@@ -56,6 +57,7 @@
     <p class="note" id="fuelNote" aria-live="polite"></p>
   </div>
   <button type="button" class="main" data-go="check">Continue to check</button>
+  <details class="how"><summary>How to use<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></summary><ol><li>Type times as four digits, in UTC: 0012 is 0:12, 0138 is 1:38.</li><li>Turn on NSD if the engine stayed running after that leg. The time then counts on the leg where you shut down.</li><li>Fuel is total hours × 300. Choose where it came from and the supplier.</li></ol></details>
 </section>
 <section id="check" aria-labelledby="h-check" hidden>
   <div class="hero"><h1 id="h-check">Check</h1></div>
@@ -71,14 +73,20 @@
   <p class="note" id="leftOut"></p>
   <ul id="findings" aria-live="polite"></ul>
   <button type="button" class="main" data-go="send">Continue to send</button>
+  <details class="how"><summary>How to use<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></summary><ol><li>Read the times and totals before anything is sent.</li><li>Red lines say what looks wrong. Missing or unreadable engine times, or a flight time below zero, must be corrected. Anything else can still be sent: on Send, tap “Make PDF and share” a second time.</li></ol></details>
 </section>
 <section id="send" aria-labelledby="h-send" hidden>
   <div class="hero"><h1 id="h-send">Send</h1></div>
   <h2 class="first">Your empty company form</h2>
   <div class="group">
-    <div class="row"><label for="form">PDF file</label><input type="file" id="form" accept="application/pdf"></div>
+    <div class="row"><label for="form" id="formLabel">PDF file</label><input type="file" id="form" accept="application/pdf"></div>
   </div>
   <p class="note" id="formState" aria-live="polite"></p>
+  <h2>Preview</h2>
+  <div class="sheet">
+    <img id="preview" alt="Your form, filled in as it will be sent" hidden>
+    <p id="previewState" aria-live="polite"></p>
+  </div>
   <h2>Where it goes</h2>
   <div class="group">
     <div class="row"><label for="email">Office email address</label><input type="email" id="email" maxlength="254" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="name@company.com"></div>
@@ -87,6 +95,7 @@
   <p class="note" id="copyState" aria-live="polite"></p>
   <button type="button" class="main" id="make">Make PDF and share</button>
   <p class="note" id="msg" aria-live="polite"></p>
+  <details class="how"><summary>How to use<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></summary><ol><li>The first time, choose your empty company form.</li><li>Look over the preview. Pinch to zoom in, if your screen allows it.</li><li>Tap “Copy the address”.</li><li>Tap “Make PDF and share”, choose Mail and paste the address into “To”.</li><li>Send it, or close it and choose “Save Draft”.</li></ol></details>
 </section>
 <section id="names" aria-labelledby="h-names" hidden>
   <div class="hero"><h1 id="h-names">Names</h1></div>
@@ -100,12 +109,21 @@
   </div>
   <div role="group" aria-labelledby="h-home">
     <h2 id="h-home">Put it on your Home Screen</h2>
+    <p class="note">Safari may delete what a page has saved if you use Safari for 7 days without opening it. The Home Screen app does not.</p>
     <p class="note">iPhone and iPad: open this page in Safari, tap Share (it may be behind the menu button), then “Add to Home Screen”, leave “Open as Web App” on, and tap Add. Mac: in Safari, choose File, then “Add to Dock”.</p>
     <p class="note">Then open it from there once with internet, and on this screen wait for “Copy saved”. It keeps its own data: finish an unfinished record first, move your names over with a backup file, and load your empty form there.</p>
     <p class="note" id="offlineState" aria-live="polite"></p>
   </div>
+  <div role="group" aria-labelledby="h-data">
+    <h2 id="h-data">Your data</h2>
+    <p class="note">It stays on this device. It leaves only in a PDF or a backup file that you share or save.</p>
+    <button type="button" class="add danger" id="deleteAll">Delete all data</button>
+    <p class="note" id="deleteState" aria-live="polite"></p>
+  </div>
+  <details class="how"><summary>How to use<svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg></summary><ol><li>Add or delete the names you choose from.</li><li>Save a backup file now and then. Restore it on a new device.</li><li>Put the page on your Home Screen before you enter your names there.</li></ol></details>
 </section>
 </main>
+<p id="dateError" role="alert" hidden></p>
 <p id="saveError" role="alert" hidden>Not saved on this device. Your entries will be lost if you close the page.</p>
 <nav aria-label="Screens">
   <button type="button" data-tab="flight" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l18-8-6 16-3-7z"/></svg>Flight</button>

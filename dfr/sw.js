@@ -3,16 +3,16 @@
 // FILES is written by `node tests/offline.js --write`: never by hand.
 'use strict';
 const FILES = {
-  'css/app.css': 'arxtNRRUWNWeIT5mawB38RaCA+hDVCKNX9BMxxZXIIo=',
+  'css/app.css': 'xuK03/nIg+GmaKoTZh6mIY13D3TuTC9cYMZ8Kjramy4=',
   'icons/icon-180.png': 'NL0XhjqPCI01Sp3p5xcUqtEdTW2A6P2sVDKBmflhmDw=',
-  'index.html': 'NXIwX9mBRX2nhH7dIrko2/aTB6p4nJEKQsduI4zpWr8=',
+  'index.html': 'ZsYZ4DiUPfxnQHZCX4UpbwAKF4LFkieICARRyAR3D9c=',
   'js/calc.js': 'TYHrxO/C0GwycINVYdCG6i3OW8ujqLXqhEPTHgdGRO4=',
   'js/layout.js': 'gIrm4UYWwK60aS5Xr+bhLLp80lJJxca5rPktDWWrQ5E=',
-  'js/pdf.js': 'nOlhc8TV3Nx+09ifSa+uI2sR+2DdrLbBOv9Uijc8RJU=',
+  'js/pdf.js': 'EqGGID6aVdW2AnvUxFktHZio5n4zGrBdU7Xwd9W6M8Q=',
   'js/share.js': 'O3nrPe44IY8YR2sCN++8ZKjZ/CYuyCnb1mOvuRzc9Co=',
-  'js/state.js': 'ISerpAe6zUU1/OUU8907TTMw5esgNvwDKFBZdhapgkQ=',
-  'js/store.js': '29j4movUhuP7QkOIrEZuihOUNIhHS9n2x8f+510vuJ4=',
-  'js/ui.js': 'PO6962fctWdrZGw02YbpsxCBf6g5eeEh4fqExXvBcX0=',
+  'js/state.js': 'f4sfZ5ttJGHmXcdO8wCSmBnec60tNOy6g0GdomokLao=',
+  'js/store.js': 'z1DD2pfy3/CnIXetRKM+e/soyD/ahfjXb40owmt79S0=',
+  'js/ui.js': 'qhUkTjQHmpgChJ/wxqmVkf+wEzE9eRuv4/oO4ydtJ1A=',
   'manifest.webmanifest': 'ZH+rkiRoySh5eVU9Da5XXXH7E7R+YcR5CNMaX+ANVvY=',
   'vendor/pdf-lib.min.js': 'IpSgu4dC2JSK4tSaYMtqNgDAtd6ubeGY5X+zaNG3m6k=',
 };
@@ -43,14 +43,19 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
   await Promise.all(old.map(k => caches.delete(k)));
 })()));
 
+// the answer is built here from the checked bytes: headers in the saved copy are never passed on
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', webmanifest: 'application/manifest+json' };
+
 self.addEventListener('fetch', e => {
   const url = e.request.url.split(/[?#]/)[0], scope = self.registration.scope;
   if (e.request.method !== 'GET' || !url.startsWith(scope)) return;
   const file = url.slice(scope.length) || 'index.html';
   if (!Object.prototype.hasOwnProperty.call(FILES, file)) return;
-  e.respondWith(caches.open(CACHE).then(c => c.match(address(file))).then(hit => {
-    if (hit) return hit;
-    // the copy was cleared by the device or another program: save it again
+  e.respondWith(caches.open(CACHE).then(c => c.match(address(file))).then(async hit => {
+    // other apps share this web address and could change the copy: run only the listed file
+    const bytes = hit && await hit.arrayBuffer();
+    if (bytes && await sha(bytes) === FILES[file]) return new Response(bytes, { headers: { 'content-type': TYPES[file.split('.').pop()], 'cache-control': 'no-cache' } });
+    // the copy was cleared or changed by the device or another program: save it again
     e.waitUntil(filling = filling || fill().catch(() => {}).then(() => { filling = null; }));
     return fetch(e.request);
   }));

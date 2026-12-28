@@ -24,7 +24,19 @@
     // the backup file's text, from what is saved on this device
     exportBackup: () => JSON.stringify(window.State.backup(window.State.normalize(window.Store.load(), '')), null, 1),
     importBackup: text => window.State.readBackup(text), // null: not a backup of this page
+    // Delete all data: the names, the record and the form. Only this page's own.
+    // False when the form could not be removed, or the names could not.
+    async clear() {
+      let form = true, names = true;
+      try { await window.Store.removeTemplate(); } catch (e) { form = false; }
+      try {
+        try { localStorage.setItem(KEY, '{}'); } catch (e) { /* full: removing still works */ }
+        localStorage.removeItem(KEY); // another open tab hears of this and forgets its form too
+      } catch (e) { names = false; }
+      return { form, names };
+    },
     saveTemplate: bytes => files('readwrite', s => s.put(bytes, 'template')),
+    removeTemplate: () => files('readwrite', s => s.delete('template')),
     getTemplate: () => files('readonly', s => s.get('template')),
   };
 })();

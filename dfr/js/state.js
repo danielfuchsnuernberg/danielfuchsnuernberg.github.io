@@ -4,7 +4,8 @@
   const LISTS = ['client', 'aircraft', 'pilot', 'place', 'supplier'];
   // longer than any box holds, so a name is never shortened without the PDF saying so
   const text = (v, max = 120) => (typeof v === 'string' ? v : '').slice(0, max);
-  const isDate = v => /^\d{4}-\d\d-\d\d$/.test(v);
+  // text, and a day that exists
+  const isDate = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
   const usable = name => !!name && !name.startsWith('__');
   const leg = l => ({ from: text(l.from), to: text(l.to), on: text(l.on, 4), off: text(l.off, 4), nsd: l.nsd === true, pob: text(l.pob, 2), cls: typeof l.cls === 'string' ? text(l.cls, 2) : 'C' });
 
@@ -103,6 +104,8 @@
     const strings = v => v.every(x => typeof x === 'string');
     if (!obj(b) || b.app !== 'dfr' || b.v !== 1 || !obj(b.lists) || !obj(b.addr) || typeof b.email !== 'string') return null;
     if (!LISTS.every(k => Array.isArray(b.lists[k]) && strings(b.lists[k])) || !strings(Object.values(b.addr))) return null;
+    // far more names than anyone types: reading them would freeze the page
+    if (LISTS.some(k => b.lists[k].length > 2000) || Object.keys(b.addr).length > 2000) return null;
     return b;
   }
 
@@ -126,9 +129,12 @@
       const here = addressOf(next, client);
       if (!here) { next.addr[client] = a; addresses++; } else if (here !== a) differs.addresses++;
     });
-    const email = !next.email && !!file.email.trim();
-    if (email) next.email = text(file.email.trim(), 254);
-    else differs.email = !!file.email.trim() && text(file.email.trim(), 254) !== next.email;
+    // one address only: a second one could hide past the end of the field
+    const mail = file.email.trim(), one = mail.length <= 254 && /^[^\s,;<>]+@[^\s,;<>]+$/.test(mail);
+    const email = !next.email && one;
+    if (email) next.email = mail;
+    else differs.email = one && mail !== next.email;
+    if (!one && mail && mail !== next.email) differs.badEmail = true;
     const dropped = state.lists.supplier.filter(n => !next.lists.supplier.includes(n));
     return { state: next, added, addresses, email, dropped, differs };
   }

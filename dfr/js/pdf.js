@@ -22,6 +22,9 @@
       if (/^pdf-lib/.test(doc.getProducer() || '')) throw Object.assign(new Error('This form is already filled in.'), { name: 'FilledForm' });
       if (doc.getPageCount() !== 1) throw new Error('The form must be one page.');
       const { width, height } = doc.getPage(0).getSize();
+      // a shifted, cropped or turned page would put the values where nobody sees them
+      const page = doc.getPage(0), box = page.getMediaBox(), crop = page.getCropBox();
+      if (box.x || box.y || page.getRotation().angle % 360 || ['x', 'y', 'width', 'height'].some(k => Math.abs(crop[k] - box[k]) > 1)) throw new Error('This is not the expected form.');
       if (Math.abs(width - L.page[0]) > 1 || Math.abs(height - L.page[1]) > 1) throw new Error('This is not the expected form.');
       return doc;
     },
