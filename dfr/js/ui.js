@@ -447,7 +447,7 @@
       if (advice.length && performance.now() - warnedAt < 1000) return; // a double tap has not read the warning
       if (performance.now() - sentAt < 1000) return; // a double tap sends once
       sentAt = performance.now();
-      const how = await window.Share.send(bytes, 'DFR-' + (rec.task.replace(/[^\w-]/g, '') || 'record') + '-' + rec.date + '.pdf');
+      const how = await window.Share.send(bytes, window.Calc.fileName(rec));
       say({ shared: 'Handed to the share menu.', saved: 'PDF saved. Attach it to your mail.', cancelled: 'Sharing cancelled.' }[how]);
     } catch (e) {
       say(e.name === 'InvalidStateError' ? 'The share menu is already open. If you do not see it, reload the page.' : 'The PDF could not be made or shared. Nothing was sent. (' + e.name + ')');

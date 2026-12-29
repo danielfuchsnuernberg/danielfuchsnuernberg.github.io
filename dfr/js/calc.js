@@ -13,7 +13,8 @@
 
   const clock = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
 
-  // Hours are kept in whole hundredths, so the total is exactly the sum of the printed legs.
+  // Hours are kept in whole hundredths. The total is the sum of the printed legs, then rounded to the
+  // nearest 0.05 h, which is what is charged; the fuel follows it (Danny, 29 Dec 2026).
   function compute(record) {
     const legs = record && Array.isArray(record.legs) ? record.legs.map(l => l || {}) : [];
     const times = [], warnings = [];
@@ -59,7 +60,18 @@
       }
       times.push(time);
     });
+    total = Math.round(total / 5) * 5; // whole numbers: there is never a half to decide
     return { times, total: total / 100, fuel: total * 3, warnings };
+  }
+
+  // "DFR C0595 PROFICIENT NIUGINI - WASU.pdf": task number, client, where leg 1 flew to (Danny, 29 Dec 2026).
+  // Signs a file name cannot hold become spaces; an empty part is left out.
+  function fileName(record) {
+    const rec = record || {};
+    const clean = (v, max) => Array.from(String(v || '').toUpperCase().replace(/[\\/:*?"<>|\p{C}]/gu, ' ').replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim();
+    const head = [clean(rec.task, 20), clean(rec.client, 60)].filter(Boolean).join(' ');
+    const to = clean(Array.isArray(rec.legs) && rec.legs[0] ? rec.legs[0].to : '', 40);
+    return 'DFR ' + ([head, to].filter(Boolean).join(' - ') || 'RECORD') + '.pdf';
   }
 
   const HEADER = [['task', 'Task number'], ['client', 'Client'], ['aircraft', 'Aircraft'], ['pilot', 'Pilot'], ['loc', 'Location'], ['floc', 'Fuel location'], ['sup', 'Supplier']];
@@ -91,7 +103,7 @@
     return { result, block, advice, leftOut };
   }
 
-  const api = { parseTime, clock, compute, findings };
+  const api = { parseTime, clock, compute, findings, fileName };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Calc = api;
 })(this);
